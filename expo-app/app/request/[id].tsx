@@ -586,8 +586,9 @@ export default function RequestDetail() {
           .eq("provider_id", user?.id)
           .maybeSingle();
         setMyLargeOffer(ownOffer ?? null);
-        if (ownOffer?.proposed_price && Number(ownOffer.proposed_price) % 5000 === 0 && Number(ownOffer.proposed_price) <= 500000) setLargeOfferPrice(String(ownOffer.proposed_price));
-         else setLargeOfferPrice(String(Math.max(0, Number(data.customer_price ?? 0) || 0)));
+        // The dispatch row may already contain a suggested/default proposed_price.
+        // Always seed a fresh vehicle offer from the customer's entered amount.
+        setLargeOfferPrice(String(Math.max(0, Number(data.customer_price ?? 0) || 0)));
         if (ownOffer?.offer_message) setLargeOfferMessage(ownOffer.offer_message);
       }
     } else {
@@ -603,8 +604,9 @@ export default function RequestDetail() {
         .eq("provider_role", "worker")
         .maybeSingle();
       setMyLargeOffer(ownServiceOffer ?? null);
-      if (ownServiceOffer?.proposed_price && Number(ownServiceOffer.proposed_price) % 5000 === 0 && Number(ownServiceOffer.proposed_price) <= 500000) setLargeOfferPrice(String(ownServiceOffer.proposed_price));
-      else setLargeOfferPrice(String(Math.max(0, Number(data.customer_price ?? 0) || 0)));
+      // Ignore a dispatch placeholder in request_offers; the technician's first
+      // counter-offer must start at the amount entered by the customer.
+      setLargeOfferPrice(String(Math.max(0, Number(data.customer_price ?? 0) || 0)));
       setLargeOfferMessage(ownServiceOffer?.offer_message ?? "");
     }
     setLoading(false);
