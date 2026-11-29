@@ -245,7 +245,7 @@ export default function RequestDetail() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [largeOffers, setLargeOffers] = useState<any[]>([]);
   const [myLargeOffer, setMyLargeOffer] = useState<any>(null);
-  const [largeOfferPrice, setLargeOfferPrice] = useState("60000");
+  const [largeOfferPrice, setLargeOfferPrice] = useState("0");
   const [largeOfferMessage, setLargeOfferMessage] = useState("");
   const [largeOfferEditorOpen, setLargeOfferEditorOpen] = useState(false);
   const [largeOfferBusy, setLargeOfferBusy] = useState(false);
@@ -587,7 +587,7 @@ export default function RequestDetail() {
           .maybeSingle();
         setMyLargeOffer(ownOffer ?? null);
         if (ownOffer?.proposed_price && Number(ownOffer.proposed_price) % 5000 === 0 && Number(ownOffer.proposed_price) <= 500000) setLargeOfferPrice(String(ownOffer.proposed_price));
-         else setLargeOfferPrice("60000");
+         else setLargeOfferPrice(String(Math.max(0, Number(data.customer_price ?? 0) || 0)));
         if (ownOffer?.offer_message) setLargeOfferMessage(ownOffer.offer_message);
       }
     } else {
@@ -604,7 +604,7 @@ export default function RequestDetail() {
         .maybeSingle();
       setMyLargeOffer(ownServiceOffer ?? null);
       if (ownServiceOffer?.proposed_price && Number(ownServiceOffer.proposed_price) % 5000 === 0 && Number(ownServiceOffer.proposed_price) <= 500000) setLargeOfferPrice(String(ownServiceOffer.proposed_price));
-      else setLargeOfferPrice("60000");
+      else setLargeOfferPrice(String(Math.max(0, Number(data.customer_price ?? 0) || 0)));
       setLargeOfferMessage(ownServiceOffer?.offer_message ?? "");
     }
     setLoading(false);
