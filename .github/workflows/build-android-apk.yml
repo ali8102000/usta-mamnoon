@@ -2,6 +2,7 @@
 # Manual APK build trigger: role-isolation-v1 test build
 name: Build Android APK (GitHub Actions)
 # Rebuild with the current repository secrets.
+# Manual retry: refresh the worker APK after the tracking-map cleanup.
 
 on:
   push:
