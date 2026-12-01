@@ -599,10 +599,12 @@ export default function RequestDetail() {
         // The dispatch row may already contain a suggested/default proposed_price.
         // Always seed a fresh vehicle offer from the customer's entered amount.
         // Initialize the offer editor once per request from the customer's true budget.
-        if (offerBudgetRequestIdRef.current !== String(data.id)) {
-          setLargeOfferPrice(String(getCustomerBudget(data)));
+        const customerBudget = getCustomerBudget(data);
+        const budgetSeedKey = `${String(data.id)}:${customerBudget}`;
+        if (offerBudgetRequestIdRef.current !== budgetSeedKey) {
+          setLargeOfferPrice(String(customerBudget));
           setLargeOfferEditorOpen(true);
-          offerBudgetRequestIdRef.current = String(data.id);
+          offerBudgetRequestIdRef.current = budgetSeedKey;
         }
         if (ownOffer?.offer_message) setLargeOfferMessage(ownOffer.offer_message);
       }
@@ -622,10 +624,12 @@ export default function RequestDetail() {
       // Ignore a dispatch placeholder in request_offers; the technician's first
       // counter-offer must start at the amount entered by the customer.
       // Initialize the technician's offer editor once per request from the customer's budget.
-      if (offerBudgetRequestIdRef.current !== String(data.id)) {
-        setLargeOfferPrice(String(getCustomerBudget(data)));
+      const customerBudget = getCustomerBudget(data);
+      const budgetSeedKey = `${String(data.id)}:${customerBudget}`;
+      if (offerBudgetRequestIdRef.current !== budgetSeedKey) {
+        setLargeOfferPrice(String(customerBudget));
         setLargeOfferEditorOpen(true);
-        offerBudgetRequestIdRef.current = String(data.id);
+        offerBudgetRequestIdRef.current = budgetSeedKey;
       }
       setLargeOfferMessage(ownServiceOffer?.offer_message ?? "");
     }
