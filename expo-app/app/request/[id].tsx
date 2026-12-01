@@ -69,6 +69,15 @@ function getInitialOfferPrice(request: { customer_price?: number | null } | null
   return String(getMinimumOfferPrice(request));
 }
 
+function getMinimumOfferPrice(request: { customer_price?: number | null } | null | undefined) {
+  const budget = getCustomerBudget(request);
+  return Math.max(15000, Math.ceil(budget / 5000) * 5000);
+}
+
+function getInitialOfferPrice(request: { customer_price?: number | null } | null | undefined) {
+  return String(getMinimumOfferPrice(request));
+}
+
 const QUICK_REPLIES_CUSTOMER = ["وصلت!", "كم دقيقة؟", "أين أنت؟", "شكراً جزيلاً", "هل أنت قريب؟"];
 function normalizeCashDigits(value: string) {
   return value
@@ -628,7 +637,7 @@ export default function RequestDetail() {
         const customerBudget = getCustomerBudget(data);
         const budgetSeedKey = `${String(data.id)}:${customerBudget}`;
         if (offerBudgetRequestIdRef.current !== budgetSeedKey) {
-          setLargeOfferPrice(String(customerBudget));
+          setLargeOfferPrice(getInitialOfferPrice(data));
           setLargeOfferEditorOpen(true);
           offerBudgetRequestIdRef.current = budgetSeedKey;
         }
@@ -2248,7 +2257,7 @@ export default function RequestDetail() {
             />
             <Text style={{ color: palette.brand, fontSize: 23, fontWeight: "900", textAlign: "center", marginTop: 6 }}>{Number(largeOfferPrice).toLocaleString("en")} د.ع</Text>
             <View style={{ flexDirection: "row", gap: 8, marginTop: 9 }}>
-              <TouchableOpacity onPress={() => setLargeOfferPrice(String(Math.max(getMinimumOfferPrice(request), Number(largeOfferPrice || 0) - 5000)))} disabled={largeOfferBusy || acceptingLargeRequest || Number(largeOfferPrice) <= getMinimumOfferPrice(request)} style={{ flex: 1, borderRadius: 12, paddingVertical: 12, alignItems: "center", backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line, opacity: largeOfferBusy || acceptingLargeRequest || Number(largeOfferPrice) <= getCustomerBudget(request) ? 0.5 : 1 }}>
+              <TouchableOpacity onPress={() => setLargeOfferPrice(String(Math.max(getMinimumOfferPrice(request), Number(largeOfferPrice || 0) - 5000)))} disabled={largeOfferBusy || acceptingLargeRequest || Number(largeOfferPrice) <= getMinimumOfferPrice(request)} style={{ flex: 1, borderRadius: 12, paddingVertical: 12, alignItems: "center", backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line, opacity: largeOfferBusy || acceptingLargeRequest || Number(largeOfferPrice) <= getMinimumOfferPrice(request) ? 0.5 : 1 }}>
                 <Text style={{ color: palette.ink, fontWeight: "900", fontSize: 15 }}>− تقليل 5,000</Text>
               </TouchableOpacity>
               <TouchableOpacity onPress={() => setLargeOfferPrice(String(Math.min(500000, Number(largeOfferPrice || 0) + 5000)))} disabled={largeOfferBusy || acceptingLargeRequest || Number(largeOfferPrice) >= 500000} style={{ flex: 1, borderRadius: 12, paddingVertical: 12, alignItems: "center", backgroundColor: palette.gold, opacity: largeOfferBusy || acceptingLargeRequest || Number(largeOfferPrice) >= 500000 ? 0.5 : 1 }}>
@@ -2309,7 +2318,7 @@ export default function RequestDetail() {
                 />
                 <Text style={{ color: palette.brand, fontSize: 23, fontWeight: "900", textAlign: "center", marginTop: 6 }}>{Number(largeOfferPrice).toLocaleString("en")} د.ع</Text>
                 <View style={{ flexDirection: "row", gap: 8, marginTop: 9 }}>
-                  <TouchableOpacity onPress={() => setLargeOfferPrice(String(Math.max(getCustomerBudget(request), Number(largeOfferPrice || 0) - 5000)))} disabled={largeOfferBusy || Number(largeOfferPrice) <= getCustomerBudget(request)} style={{ flex: 1, borderRadius: 12, paddingVertical: 12, alignItems: "center", backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line, opacity: largeOfferBusy || Number(largeOfferPrice) <= getCustomerBudget(request) ? 0.5 : 1 }}>
+                  <TouchableOpacity onPress={() => setLargeOfferPrice(String(Math.max(getMinimumOfferPrice(request), Number(largeOfferPrice || 0) - 5000)))} disabled={largeOfferBusy || Number(largeOfferPrice) <= getMinimumOfferPrice(request)} style={{ flex: 1, borderRadius: 12, paddingVertical: 12, alignItems: "center", backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line, opacity: largeOfferBusy || Number(largeOfferPrice) <= getMinimumOfferPrice(request) ? 0.5 : 1 }}>
                     <Text style={{ color: palette.ink, fontWeight: "900", fontSize: 15 }}>− تقليل 5,000</Text>
                   </TouchableOpacity>
                   <TouchableOpacity onPress={() => setLargeOfferPrice(String(Math.min(500000, Number(largeOfferPrice || 0) + 5000)))} disabled={largeOfferBusy || Number(largeOfferPrice) >= 500000} style={{ flex: 1, borderRadius: 12, paddingVertical: 12, alignItems: "center", backgroundColor: palette.gold, opacity: largeOfferBusy || Number(largeOfferPrice) >= 500000 ? 0.5 : 1 }}>
