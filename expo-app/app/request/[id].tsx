@@ -1399,8 +1399,9 @@ export default function RequestDetail() {
   async function sendWorkerServiceOffer() {
     if (!user || !request || largeOfferBusy) return;
     const amount = Number(largeOfferPrice);
-    if (!Number.isSafeInteger(amount) || amount < 5000 || amount > 500000 || amount % 5000 !== 0) {
-      Alert.alert("السعر غير صحيح", "اختَر سعراً من الأزرار، والزيادة تكون 5,000 دينار.");
+    const minimumOffer = Math.max(0, Number(request.customer_price || request.customer_payable || request.price_estimate || 0) || 0);
+    if (!Number.isSafeInteger(amount) || amount < minimumOffer || amount > 500000) {
+      Alert.alert("السعر غير صحيح", `أقل عرض مسموح هو أجرة الزبون (${minimumOffer.toLocaleString("en")} د.ع)، والحد الأعلى 500,000 دينار.`);
       return;
     }
     setLargeOfferBusy(true);
