@@ -65,6 +65,15 @@ type Offer = {
   };
 };
 
+const MINIMUM_OFFER_PRICE = 5000;
+
+function getInitialOfferPrice(request: Offer["service_requests"] | null | undefined) {
+  const customerBudget = Number(request?.customer_price ?? 0);
+  return Number.isSafeInteger(customerBudget) && customerBudget > 0
+    ? String(customerBudget)
+    : String(MINIMUM_OFFER_PRICE);
+}
+
 const SERVICE_IMAGES: Record<string, number> = {
   build: service_build,
   plaster: service_plaster,
@@ -93,7 +102,7 @@ export function IncomingRequestModal() {
   const [offer, setOffer] = useState<Offer | null>(null);
   const [busy, setBusy] = useState<"accept" | "reject" | "quote" | null>(null);
   const [visible, setVisible] = useState(false);
-  const [largeOfferPrice, setLargeOfferPrice] = useState("60000");
+  const [largeOfferPrice, setLargeOfferPrice] = useState(String(MINIMUM_OFFER_PRICE));
   const [largeOfferMessage, setLargeOfferMessage] = useState("");
   const [offerEditorOpen, setOfferEditorOpen] = useState(false);
   const [attachmentUrl, setAttachmentUrl] = useState<string | null>(null);
@@ -175,7 +184,7 @@ export function IncomingRequestModal() {
     if (sequence !== loadSequence.current) return;
     if (currentOfferId.current !== data.id) {
       currentOfferId.current = data.id;
-      setLargeOfferPrice("60000");
+      setLargeOfferPrice(getInitialOfferPrice(data.service_requests as Offer["service_requests"] | null));
       setLargeOfferMessage("");
       setOfferEditorOpen(false);
     }
@@ -271,8 +280,11 @@ export function IncomingRequestModal() {
   async function sendLargeVehicleOffer() {
     if (!offer || !isLargeVehicle || busy) return;
     const price = Number(largeOfferPrice);
-    if (!Number.isSafeInteger(price) || price < 5000 || price > 500000 || price % 5000 !== 0) {
-      Alert.alert("السعر غير صحيح", "استخدم زر + لزيادة الأجرة بمقدار 5,000 دينار.");
+    const minimumOffer = Math.max(0, Number(request?.customer_price ?? 0) || 0);
+    if (!Number.isSafeInteger(price) || price < minimumOffer || price < 0 || price > 500000) {
+      Alert.alert("السعر غير صحيح", minimumOffer > 0
+        ? `أقل عرض مسموح هو ميزانية الزبون (${minimumOffer.toLocaleString("en")} د.ع)، والحد الأعلى 500,000 دينار.`
+        : "الحد الأعلى للعرض 500,000 دينار.");
       return;
     }
     setBusy("quote");
@@ -281,7 +293,7 @@ export function IncomingRequestModal() {
         _request_id: offer.request_id, _price: price, _message: largeOfferMessage.trim() || null,
       });
       if (error) throw error;
-      setVisible(false); setOffer(null); setLargeOfferPrice("60000"); setLargeOfferMessage(""); setOfferEditorOpen(false);
+      setVisible(false); setOffer(null); setLargeOfferPrice(String(MINIMUM_OFFER_PRICE)); setLargeOfferMessage(""); setOfferEditorOpen(false);
       Alert.alert("تم إرسال عرض السعر", "وصل عرضك إلى الزبون، وسيختار العرض المناسب.");
     } catch (error) {
       Alert.alert("تعذر إرسال العرض", error instanceof Error ? error.message : "حاول مرة ثانية.");
@@ -291,8 +303,11 @@ export function IncomingRequestModal() {
   async function sendWorkerServiceOffer() {
     if (!offer || !isNegotiableService || busy) return;
     const price = Number(largeOfferPrice);
-    if (!Number.isSafeInteger(price) || price < 5000 || price > 500000 || price % 5000 !== 0) {
-      Alert.alert("السعر غير صحيح", "اختَر سعراً من الأزرار، والزيادة تكون 5,000 دينار.");
+    const minimumOffer = Math.max(0, Number(request?.customer_price ?? 0) || 0);
+    if (!Number.isSafeInteger(price) || price < minimumOffer || price < 0 || price > 500000) {
+      Alert.alert("السعر غير صحيح", minimumOffer > 0
+        ? `أقل عرض مسموح هو ميزانية الزبون (${minimumOffer.toLocaleString("en")} د.ع)، والحد الأعلى 500,000 دينار.`
+        : "الحد الأعلى للعرض 500,000 دينار.");
       return;
     }
     setBusy("quote");
@@ -301,7 +316,7 @@ export function IncomingRequestModal() {
         _request_id: offer.request_id, _price: price, _message: largeOfferMessage.trim() || null,
       });
       if (error) throw error;
-      setVisible(false); setOffer(null); setLargeOfferPrice("60000"); setLargeOfferMessage("");
+      setVisible(false); setOffer(null); setLargeOfferPrice(String(MINIMUM_OFFER_PRICE)); setLargeOfferMessage("");
       Alert.alert("تم إرسال عرضك", "وصل عرض أجرتك للزبون، ويگدر يوافق عليه.");
     } catch (error) {
       const message = error instanceof Error ? error.message : "حاول مرة ثانية.";
@@ -468,7 +483,7 @@ export function IncomingRequestModal() {
                   <Text style={{ color: palette.brand, fontSize: 23, fontWeight: "900", textAlign: "center", marginTop: 5 }}>{Number(largeOfferPrice).toLocaleString("en")} د.ع</Text>
                   <View style={{ flexDirection: "row-reverse", alignItems: "center", justifyContent: "center", marginTop: 8 }}>
                     <TouchableOpacity
-                      onPress={() => setLargeOfferPrice(String(Math.min(500000, Number(largeOfferPrice || 60000) + 5000)))}
+                      onPress={() => setLargeOfferPrice(String(Math.min(500000, Number(largeOfferPrice || MINIMUM_OFFER_PRICE) + 5000)))}
                       disabled={Boolean(busy) || Number(largeOfferPrice) >= 500000}
                       accessibilityRole="button"
                       accessibilityLabel="زيادة الأجرة خمسة آلاف دينار"
@@ -498,7 +513,14 @@ export function IncomingRequestModal() {
               )}
               <TouchableOpacity
                 style={[styles.action, styles.accept, { marginTop: 10 }]}
-                onPress={() => offerEditorOpen ? void (isLargeVehicle ? sendLargeVehicleOffer() : sendWorkerServiceOffer()) : setOfferEditorOpen(true)}
+                onPress={() => {
+                  if (offerEditorOpen) {
+                    void (isLargeVehicle ? sendLargeVehicleOffer() : sendWorkerServiceOffer());
+                  } else {
+                    setLargeOfferPrice(getInitialOfferPrice(request));
+                    setOfferEditorOpen(true);
+                  }
+                }}
                 disabled={Boolean(busy) || remainingSeconds <= 0}
               >
                 {busy === "quote" ? <ActivityIndicator color="#fff" /> : <Text style={styles.acceptText}>{offerEditorOpen ? "تأكيد وإرسال العرض" : (isLargeVehicle ? "إرسال عرض السعر" : "إرسال أجرة الفني")}</Text>}
