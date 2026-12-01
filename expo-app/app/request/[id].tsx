@@ -472,6 +472,23 @@ export default function RequestDetail() {
       setLoading(false);
       return;
     }
+    // Seed the provider's first offer immediately after the request row arrives.
+    // Do this before optional network calls: the screen becomes visible before
+    // those calls finish, and a slow/failing optional call must not leave a stale offer amount.
+    const shouldSeedCustomerBudget = Boolean(data && data.customer_id !== user?.id && (
+      (data.vehicle_category === "large" && roles.includes("large_driver")) ||
+      (data.type === "service" && data.pricing_mode === "negotiable" && roles.includes("worker")) ||
+      (data.vehicle_category !== "large" && data.type === "taxi" && roles.includes("driver"))
+    ));
+    if (shouldSeedCustomerBudget && data) {
+      const customerBudget = getCustomerBudget(data);
+      const budgetSeedKey = String(data.id) + ":" + String(customerBudget);
+      if (offerBudgetRequestIdRef.current !== budgetSeedKey) {
+        setLargeOfferPrice(String(customerBudget));
+        setLargeOfferEditorOpen(true);
+        offerBudgetRequestIdRef.current = budgetSeedKey;
+      }
+    }
     let requestCode: string | null = null;
     if (data?.id) {
       const { data: codeRow } = await (supabase as any).from("service_requests").select("request_code").eq("id", id).maybeSingle();
