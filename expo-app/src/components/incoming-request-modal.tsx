@@ -65,13 +65,18 @@ type Offer = {
   };
 };
 
-const MINIMUM_OFFER_PRICE = 5000;
+const MINIMUM_OFFER_PRICE = 15000;
+
+function getMinimumOfferPrice(request: Offer["service_requests"] | null | undefined) {
+  const customerBudget = Number(request?.customer_price ?? 0);
+  const budgetFloor = Number.isSafeInteger(customerBudget) && customerBudget > 0
+    ? Math.ceil(customerBudget / 5000) * 5000
+    : MINIMUM_OFFER_PRICE;
+  return Math.max(MINIMUM_OFFER_PRICE, budgetFloor);
+}
 
 function getInitialOfferPrice(request: Offer["service_requests"] | null | undefined) {
-  const customerBudget = Number(request?.customer_price ?? 0);
-  return Number.isSafeInteger(customerBudget) && customerBudget > 0
-    ? String(customerBudget)
-    : String(MINIMUM_OFFER_PRICE);
+  return String(getMinimumOfferPrice(request));
 }
 
 const SERVICE_IMAGES: Record<string, number> = {
@@ -280,10 +285,10 @@ export function IncomingRequestModal() {
   async function sendLargeVehicleOffer() {
     if (!offer || !isLargeVehicle || busy) return;
     const price = Number(largeOfferPrice);
-    const minimumOffer = Math.max(0, Number(request?.customer_price ?? 0) || 0);
-    if (!Number.isSafeInteger(price) || price < minimumOffer || price < 0 || price > 500000) {
+    const minimumOffer = getMinimumOfferPrice(request);
+    if (!Number.isSafeInteger(price) || price < minimumOffer || price < MINIMUM_OFFER_PRICE || price > 500000 || price % 5000 !== 0) {
       Alert.alert("السعر غير صحيح", minimumOffer > 0
-        ? `أقل عرض مسموح هو ميزانية الزبون (${minimumOffer.toLocaleString("en")} د.ع)، والحد الأعلى 500,000 دينار.`
+        ? `أقل عرض مسموح هو ميزانية الزبون (${minimumOffer.toLocaleString("en")} د.ع)، والحد الأعلى 500,000 دينار، والسعر لازم يكون بمضاعفات 5,000.`
         : "الحد الأعلى للعرض 500,000 دينار.");
       return;
     }
@@ -303,10 +308,10 @@ export function IncomingRequestModal() {
   async function sendWorkerServiceOffer() {
     if (!offer || !isNegotiableService || busy) return;
     const price = Number(largeOfferPrice);
-    const minimumOffer = Math.max(0, Number(request?.customer_price ?? 0) || 0);
-    if (!Number.isSafeInteger(price) || price < minimumOffer || price < 0 || price > 500000) {
+    const minimumOffer = getMinimumOfferPrice(request);
+    if (!Number.isSafeInteger(price) || price < minimumOffer || price < MINIMUM_OFFER_PRICE || price > 500000 || price % 5000 !== 0) {
       Alert.alert("السعر غير صحيح", minimumOffer > 0
-        ? `أقل عرض مسموح هو ميزانية الزبون (${minimumOffer.toLocaleString("en")} د.ع)، والحد الأعلى 500,000 دينار.`
+        ? `أقل عرض مسموح هو ميزانية الزبون (${minimumOffer.toLocaleString("en")} د.ع)، والحد الأعلى 500,000 دينار، والسعر لازم يكون بمضاعفات 5,000.`
         : "الحد الأعلى للعرض 500,000 دينار.");
       return;
     }
@@ -480,6 +485,16 @@ export function IncomingRequestModal() {
               {offerEditorOpen ? (
                 <>
                   <Text style={{ color: palette.ink, fontSize: 12, fontWeight: "900", textAlign: "right", marginTop: 12 }}>اختَر أجرتك (دينار عراقي)</Text>
+                  <TextInput
+                    value={largeOfferPrice}
+                    onChangeText={(value) => setLargeOfferPrice(value.replace(/[^0-9]/g, ""))}
+                    keyboardType="number-pad"
+                    placeholder="اكتب الأجرة من 15,000 إلى 500,000"
+                    placeholderTextColor={palette.muted}
+                    maxLength={6}
+                    editable={!busy}
+                    style={{ marginTop: 10, borderWidth: 1, borderColor: palette.line, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, color: palette.ink, textAlign: "center", fontSize: 18, fontWeight: "900" }}
+                  />
                   <Text style={{ color: palette.brand, fontSize: 23, fontWeight: "900", textAlign: "center", marginTop: 5 }}>{Number(largeOfferPrice).toLocaleString("en")} د.ع</Text>
                   <View style={{ flexDirection: "row-reverse", alignItems: "center", justifyContent: "center", marginTop: 8 }}>
                     <TouchableOpacity
