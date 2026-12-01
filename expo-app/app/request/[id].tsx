@@ -2241,8 +2241,16 @@ export default function RequestDetail() {
           <View style={styles.largeOffersCard}>
             <Text style={styles.largeOffersTitle}>🛠️ عرض أجرة الفني</Text>
             <Text style={{ color: palette.muted, fontSize: 12, textAlign: "right", lineHeight: 20, marginBottom: 8 }}>
-              تبدي من سعر الزبون، وتكدر تزيد أو تنقص 5,000 دينار بكل ضغطة.
+              تبدي من ميزانية الزبون إذا محددها، وتكدر تزيد أو تنقص 5,000 دينار بكل ضغطة من دون ما تنزل عنها.
             </Text>
+            {getCustomerBudget(request) > 0 ? (
+              <View style={{ backgroundColor: palette.goldSoft, borderWidth: 1, borderColor: palette.gold, borderRadius: 14, padding: 11, marginBottom: 9 }}>
+                <Text style={{ color: palette.muted, fontSize: 11, textAlign: "right" }}>ميزانية الزبون</Text>
+                <Text style={{ color: palette.brand, fontSize: 21, fontWeight: "900", textAlign: "right", marginTop: 3 }}>{getCustomerBudget(request).toLocaleString("en")} د.ع</Text>
+              </View>
+            ) : (
+              <Text style={styles.largeOffersEmpty}>الزبون ما محدد ميزانية؛ تگدر ترسل أجرتك المقترحة.</Text>
+            )}
             {myLargeOffer?.proposed_price ? (
               <Text style={styles.largeOffersEmpty}>عرضك الحالي: {Number(myLargeOffer.proposed_price).toLocaleString("en")} د.ع — تگدر تحدّثه.</Text>
             ) : null}
