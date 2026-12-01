@@ -2280,7 +2280,14 @@ export default function RequestDetail() {
                 />
               </>
             ) : null}
-            <TouchableOpacity style={[styles.largeOfferAccept, { opacity: largeOfferBusy ? 0.55 : 1 }]} disabled={largeOfferBusy} onPress={() => largeOfferEditorOpen ? void sendWorkerServiceOffer() : setLargeOfferEditorOpen(true)}>
+            <TouchableOpacity style={[styles.largeOfferAccept, { opacity: largeOfferBusy ? 0.55 : 1 }]} disabled={largeOfferBusy} onPress={() => {
+              if (largeOfferEditorOpen) {
+                void sendWorkerServiceOffer();
+              } else {
+                setLargeOfferPrice(String(getCustomerBudget(request)));
+                setLargeOfferEditorOpen(true);
+              }
+            }}>
               <Text style={styles.largeOfferAcceptText}>{largeOfferBusy ? "جارٍ إرسال العرض..." : largeOfferEditorOpen ? "تأكيد وإرسال العرض" : myLargeOffer?.proposed_price ? "تعديل وإرسال عرضك" : "إرسال عرض الأجرة للزبون"}</Text>
             </TouchableOpacity>
           </View>
