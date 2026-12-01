@@ -606,7 +606,7 @@ export default function RequestDetail() {
       setMyLargeOffer(ownServiceOffer ?? null);
       // Ignore a dispatch placeholder in request_offers; the technician's first
       // counter-offer must start at the amount entered by the customer.
-      setLargeOfferPrice(String(Math.max(0, Number(data.customer_price || data.customer_payable || data.price_estimate || 0) || 0)));
+      setLargeOfferPrice(String(Math.max(5000, Number(data.customer_price || data.customer_payable || data.price_estimate || 5000) || 5000)));
       setLargeOfferMessage(ownServiceOffer?.offer_message ?? "");
     }
     setLoading(false);
@@ -1399,7 +1399,7 @@ export default function RequestDetail() {
   async function sendWorkerServiceOffer() {
     if (!user || !request || largeOfferBusy) return;
     const amount = Number(largeOfferPrice);
-    const minimumOffer = Math.max(0, Number(request.customer_price || request.customer_payable || request.price_estimate || 0) || 0);
+    const minimumOffer = Math.max(5000, Number(request.customer_price || request.customer_payable || request.price_estimate || 5000) || 5000);
     if (!Number.isSafeInteger(amount) || amount < minimumOffer || amount > 500000) {
       Alert.alert("السعر غير صحيح", `أقل عرض مسموح هو أجرة الزبون (${minimumOffer.toLocaleString("en")} د.ع)، والحد الأعلى 500,000 دينار.`);
       return;
