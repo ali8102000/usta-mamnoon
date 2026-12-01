@@ -69,15 +69,6 @@ function getInitialOfferPrice(request: { customer_price?: number | null } | null
   return String(getMinimumOfferPrice(request));
 }
 
-function getMinimumOfferPrice(request: { customer_price?: number | null } | null | undefined) {
-  const budget = getCustomerBudget(request);
-  return Math.max(15000, Math.ceil(budget / 5000) * 5000);
-}
-
-function getInitialOfferPrice(request: { customer_price?: number | null } | null | undefined) {
-  return String(getMinimumOfferPrice(request));
-}
-
 const QUICK_REPLIES_CUSTOMER = ["وصلت!", "كم دقيقة؟", "أين أنت؟", "شكراً جزيلاً", "هل أنت قريب؟"];
 function normalizeCashDigits(value: string) {
   return value
