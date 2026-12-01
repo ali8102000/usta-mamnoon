@@ -17,7 +17,7 @@ BEGIN
   IF NOT FOUND OR r.type::text<>'service' OR r.pricing_mode<>'negotiable'
     OR r.status::text NOT IN ('pending','searching') OR r.provider_id IS NOT NULL THEN RAISE EXCEPTION 'service_offer_unavailable'; END IF;
   IF r.customer_id=auth.uid() THEN RAISE EXCEPTION 'cannot_offer_on_own_request'; END IF;
-  IF _price < GREATEST(COALESCE(r.customer_price, r.customer_payable, r.price_estimate, 0), 0) THEN
+  IF _price < GREATEST(COALESCE(r.customer_price, 0), 0) THEN
     RAISE EXCEPTION 'invalid_offer_price';
   END IF;
 
