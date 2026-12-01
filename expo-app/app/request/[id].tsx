@@ -60,6 +60,15 @@ function getCustomerBudget(request: { customer_price?: number | null } | null | 
   return Number.isFinite(amount) && amount > 0 ? Math.floor(amount) : 0;
 }
 
+function getMinimumOfferPrice(request: { customer_price?: number | null } | null | undefined) {
+  const budget = getCustomerBudget(request);
+  return Math.max(15000, Math.ceil(budget / 5000) * 5000);
+}
+
+function getInitialOfferPrice(request: { customer_price?: number | null } | null | undefined) {
+  return String(getMinimumOfferPrice(request));
+}
+
 const QUICK_REPLIES_CUSTOMER = ["وصلت!", "كم دقيقة؟", "أين أنت؟", "شكراً جزيلاً", "هل أنت قريب؟"];
 function normalizeCashDigits(value: string) {
   return value
@@ -484,7 +493,7 @@ export default function RequestDetail() {
       const customerBudget = getCustomerBudget(data);
       const budgetSeedKey = String(data.id) + ":" + String(customerBudget);
       if (offerBudgetRequestIdRef.current !== budgetSeedKey) {
-        setLargeOfferPrice(String(customerBudget));
+        setLargeOfferPrice(getInitialOfferPrice(data));
         setLargeOfferEditorOpen(true);
         offerBudgetRequestIdRef.current = budgetSeedKey;
       }
@@ -1403,8 +1412,8 @@ export default function RequestDetail() {
     if (!user || largeOfferBusy) return;
     const amount = Number(largeOfferPrice);
     const minimumOffer = getCustomerBudget(request);
-    if (!Number.isSafeInteger(amount) || amount < minimumOffer || amount > 500000) {
-      Alert.alert("السعر غير صحيح", `أقل عرض مسموح هو أجرة الزبون (${minimumOffer.toLocaleString("en")} د.ع)، والحد الأعلى 500,000 دينار.`);
+    if (!Number.isSafeInteger(amount) || amount < minimumOffer || amount > 500000 || amount % 5000 !== 0) {
+      Alert.alert("السعر غير صحيح", `العرض لازم يكون من ${minimumOffer.toLocaleString("en")} إلى 500,000 دينار وبزيادة 5,000 دينار، وما ينزل عن ميزانية الزبون.`);
       return;
     }
     setLargeOfferBusy(true);
@@ -1441,8 +1450,8 @@ export default function RequestDetail() {
     if (!user || !request || largeOfferBusy) return;
     const amount = Number(largeOfferPrice);
     const minimumOffer = getCustomerBudget(request);
-    if (!Number.isSafeInteger(amount) || amount < minimumOffer || amount > 500000) {
-      Alert.alert("السعر غير صحيح", `أقل عرض مسموح هو أجرة الزبون (${minimumOffer.toLocaleString("en")} د.ع)، والحد الأعلى 500,000 دينار.`);
+    if (!Number.isSafeInteger(amount) || amount < minimumOffer || amount > 500000 || amount % 5000 !== 0) {
+      Alert.alert("السعر غير صحيح", `العرض لازم يكون من ${minimumOffer.toLocaleString("en")} إلى 500,000 دينار وبزيادة 5,000 دينار، وما ينزل عن ميزانية الزبون.`);
       return;
     }
     setLargeOfferBusy(true);
@@ -2226,10 +2235,20 @@ export default function RequestDetail() {
             {myLargeOffer?.proposed_price ? (
               <Text style={styles.largeOffersEmpty}>عرضك الحالي: {Number(myLargeOffer.proposed_price).toLocaleString("en")} د.ع — تگدر تعدله وترسله من جديد.</Text>
             ) : null}
-            <Text style={{ color: palette.ink, fontSize: 12, fontWeight: "900", textAlign: "right", marginTop: 5 }}>أجرتك المقترحة (دينار عراقي)</Text>
+            <Text style={{ color: palette.ink, fontSize: 12, fontWeight: "900", textAlign: "right", marginTop: 5 }}>أجرتك المقترحة (من 15,000 إلى 500,000 دينار)</Text>
+            <TextInput
+              style={[styles.largeOfferInput, { textAlign: "center", fontSize: 18, fontWeight: "900" }]}
+              value={largeOfferPrice}
+              onChangeText={(value) => setLargeOfferPrice(value.replace(/[^0-9]/g, ""))}
+              keyboardType="number-pad"
+              placeholder="اكتب السعر هنا"
+              placeholderTextColor="#94a3b8"
+              maxLength={6}
+              editable={!largeOfferBusy && !acceptingLargeRequest}
+            />
             <Text style={{ color: palette.brand, fontSize: 23, fontWeight: "900", textAlign: "center", marginTop: 6 }}>{Number(largeOfferPrice).toLocaleString("en")} د.ع</Text>
             <View style={{ flexDirection: "row", gap: 8, marginTop: 9 }}>
-              <TouchableOpacity onPress={() => setLargeOfferPrice(String(Math.max(getCustomerBudget(request), Number(largeOfferPrice || 0) - 5000)))} disabled={largeOfferBusy || acceptingLargeRequest || Number(largeOfferPrice) <= getCustomerBudget(request)} style={{ flex: 1, borderRadius: 12, paddingVertical: 12, alignItems: "center", backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line, opacity: largeOfferBusy || acceptingLargeRequest || Number(largeOfferPrice) <= getCustomerBudget(request) ? 0.5 : 1 }}>
+              <TouchableOpacity onPress={() => setLargeOfferPrice(String(Math.max(getMinimumOfferPrice(request), Number(largeOfferPrice || 0) - 5000)))} disabled={largeOfferBusy || acceptingLargeRequest || Number(largeOfferPrice) <= getMinimumOfferPrice(request)} style={{ flex: 1, borderRadius: 12, paddingVertical: 12, alignItems: "center", backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line, opacity: largeOfferBusy || acceptingLargeRequest || Number(largeOfferPrice) <= getCustomerBudget(request) ? 0.5 : 1 }}>
                 <Text style={{ color: palette.ink, fontWeight: "900", fontSize: 15 }}>− تقليل 5,000</Text>
               </TouchableOpacity>
               <TouchableOpacity onPress={() => setLargeOfferPrice(String(Math.min(500000, Number(largeOfferPrice || 0) + 5000)))} disabled={largeOfferBusy || acceptingLargeRequest || Number(largeOfferPrice) >= 500000} style={{ flex: 1, borderRadius: 12, paddingVertical: 12, alignItems: "center", backgroundColor: palette.gold, opacity: largeOfferBusy || acceptingLargeRequest || Number(largeOfferPrice) >= 500000 ? 0.5 : 1 }}>
@@ -2237,7 +2256,7 @@ export default function RequestDetail() {
               </TouchableOpacity>
             </View>
             <Text style={{ color: palette.muted, fontSize: 10, textAlign: "right", marginTop: 5 }}>
-              تبدي من سعر الزبون؛ الزيادة أو النقصان 5,000 دينار، وما تنزل عن ميزانيته. الحد الأعلى 500,000.
+              اكتب أي مبلغ من 15,000 إلى 500,000 دينار بمضاعفات 5,000، ولا ينزل العرض عن ميزانية الزبون.
             </Text>
             <Text style={{ color: palette.ink, fontSize: 12, fontWeight: "900", textAlign: "right", marginTop: 12 }}>ملاحظة للزبون (اختياري)</Text>
             <TextInput
@@ -2262,7 +2281,7 @@ export default function RequestDetail() {
           <View style={styles.largeOffersCard}>
             <Text style={styles.largeOffersTitle}>🛠️ عرض أجرة الفني</Text>
             <Text style={{ color: palette.muted, fontSize: 12, textAlign: "right", lineHeight: 20, marginBottom: 8 }}>
-              تبدي من ميزانية الزبون إذا محددها، وتكدر تزيد أو تنقص 5,000 دينار بكل ضغطة من دون ما تنزل عنها.
+              تگدر تكتب أي مبلغ من 15,000 إلى 500,000 دينار بمضاعفات 5,000، بشرط ما ينزل عن ميزانية الزبون.
             </Text>
             {getCustomerBudget(request) > 0 ? (
               <View style={{ backgroundColor: palette.goldSoft, borderWidth: 1, borderColor: palette.gold, borderRadius: 14, padding: 11, marginBottom: 9 }}>
@@ -2277,6 +2296,17 @@ export default function RequestDetail() {
             ) : null}
             {largeOfferEditorOpen ? (
               <>
+                <Text style={{ color: palette.ink, fontSize: 12, fontWeight: "900", textAlign: "right", marginTop: 5 }}>أجرتك المقترحة (من 15,000 إلى 500,000 دينار)</Text>
+                <TextInput
+                  style={[styles.largeOfferInput, { textAlign: "center", fontSize: 18, fontWeight: "900" }]}
+                  value={largeOfferPrice}
+                  onChangeText={(value) => setLargeOfferPrice(value.replace(/[^0-9]/g, ""))}
+                  keyboardType="number-pad"
+                  placeholder="اكتب السعر هنا"
+                  placeholderTextColor="#94a3b8"
+                  maxLength={6}
+                  editable={!largeOfferBusy}
+                />
                 <Text style={{ color: palette.brand, fontSize: 23, fontWeight: "900", textAlign: "center", marginTop: 6 }}>{Number(largeOfferPrice).toLocaleString("en")} د.ع</Text>
                 <View style={{ flexDirection: "row", gap: 8, marginTop: 9 }}>
                   <TouchableOpacity onPress={() => setLargeOfferPrice(String(Math.max(getCustomerBudget(request), Number(largeOfferPrice || 0) - 5000)))} disabled={largeOfferBusy || Number(largeOfferPrice) <= getCustomerBudget(request)} style={{ flex: 1, borderRadius: 12, paddingVertical: 12, alignItems: "center", backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line, opacity: largeOfferBusy || Number(largeOfferPrice) <= getCustomerBudget(request) ? 0.5 : 1 }}>
@@ -2301,7 +2331,7 @@ export default function RequestDetail() {
               if (largeOfferEditorOpen) {
                 void sendWorkerServiceOffer();
               } else {
-                setLargeOfferPrice(String(getCustomerBudget(request)));
+                setLargeOfferPrice(getInitialOfferPrice(request));
                 setLargeOfferEditorOpen(true);
               }
             }}>
