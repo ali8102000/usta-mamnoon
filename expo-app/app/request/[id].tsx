@@ -53,13 +53,11 @@ import { palette, radius } from "@/styles/theme";
 import { callMamnoonMapsApi } from "@/lib/maps-api";
 import { callMamnoonPhone } from "@/lib/contact-actions";
 
-function getCustomerBudget(request: { customer_price?: number | null; customer_payable?: number | null; price_estimate?: number | null } | null | undefined) {
-  for (const value of [request?.customer_price, request?.customer_payable, request?.price_estimate]) {
-    if (value === null || value === undefined) continue;
-    const amount = Number(value);
-    if (Number.isFinite(amount) && amount > 0) return Math.floor(amount);
-  }
-  return 0;
+function getCustomerBudget(request: { customer_price?: number | null } | null | undefined) {
+  // customer_price is the amount explicitly entered by the customer.
+  // Never substitute a calculated fare or a dispatch default for this budget.
+  const amount = Number(request?.customer_price ?? 0);
+  return Number.isFinite(amount) && amount > 0 ? Math.floor(amount) : 0;
 }
 
 const QUICK_REPLIES_CUSTOMER = ["وصلت!", "كم دقيقة؟", "أين أنت؟", "شكراً جزيلاً", "هل أنت قريب؟"];
@@ -2187,11 +2185,11 @@ export default function RequestDetail() {
             <Text style={{ color: palette.muted, fontSize: 12, textAlign: "right", lineHeight: 20, marginBottom: 10 }}>
               اختَر الطريقة المناسبة: اقبل أجرة الزبون أو حدّد عرضك من الأزرار وزد 5,000 دينار بكل ضغطة.
             </Text>
-            {Number(request.customer_price ?? request.customer_payable ?? request.price_estimate ?? 0) > 0 ? (
+            {getCustomerBudget(request) > 0 ? (
               <View style={{ backgroundColor: palette.goldSoft, borderWidth: 1, borderColor: palette.gold, borderRadius: 14, padding: 12, marginBottom: 10 }}>
                 <Text style={{ color: palette.muted, fontSize: 11, textAlign: "right" }}>الأجرة التي حددها الزبون</Text>
                 <Text style={{ color: palette.brand, fontSize: 22, fontWeight: "900", textAlign: "right", marginTop: 3 }}>
-                  {Number(request.customer_price ?? request.customer_payable ?? request.price_estimate).toLocaleString("en")} د.ع
+                  {getCustomerBudget(request).toLocaleString("en")} د.ع
                 </Text>
                 <TouchableOpacity
                   style={[styles.largeOfferAccept, { marginTop: 10, backgroundColor: palette.success, opacity: acceptingLargeRequest ? 0.55 : 1 }]}
