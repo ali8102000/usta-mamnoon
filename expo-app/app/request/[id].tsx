@@ -69,6 +69,8 @@ function getInitialOfferPrice(request: { customer_price?: number | null } | null
   return String(getMinimumOfferPrice(request));
 }
 
+let liveLocationChannelSequence = 0;
+
 const QUICK_REPLIES_CUSTOMER = ["وصلت!", "كم دقيقة؟", "أين أنت؟", "شكراً جزيلاً", "هل أنت قريب؟"];
 function normalizeCashDigits(value: string) {
   return value
@@ -932,7 +934,7 @@ export default function RequestDetail() {
       });
 
     const channel = supabase
-      .channel(`locations-${id}`)
+      .channel(`locations-${id}-${++liveLocationChannelSequence}`)
       .on(
         "postgres_changes",
         {
