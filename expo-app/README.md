@@ -5,9 +5,10 @@ This folder contains the Expo Router Android/iOS app in the `usta-mamnoon` repos
 ## App identity
 
 - Expo name: أسطه ممنون
-- Expo slug: `usta-mamnoon` (keep unchanged; linked to the existing EAS project)
-- Android package: `com.mamnoon.usta` (keep stable for existing installations)
-- Deep-link scheme: `usta-mamnoon` (keep stable for existing authentication callbacks)
+- Expo slug: `usta-mamnoon`
+- Android package: `com.mamnoon.usta`
+- Deep-link scheme: `usta-mamnoon`
+- App variant: `worker`
 - EAS project ID: `28393988-2688-4390-a78c-069475db2178`
 
 Keep the EAS project ID in `app.json`, `app.config.ts`, and the Android build workflow aligned. The root `eas.json` is a compatibility copy; the actual mobile build runs from this directory.
