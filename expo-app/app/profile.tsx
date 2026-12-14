@@ -10,6 +10,7 @@ import { palette, radius, space } from "@/styles/theme";
 import { useLanguage } from "@/lib/language-preference";
 import { optimizeImageForUpload } from "@/lib/optimize-image";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 type AccountWallet = { balance_iqd: number; currency?: string };
 type DriverWallet = { balance: number; total_earned: number; total_commission: number };
@@ -70,7 +71,6 @@ export default function ProfileScreen() {
   const [providerTransactions, setProviderTransactions] = useState<WalletTransaction[]>([]);
   const [providerWalletOffline, setProviderWalletOffline] = useState(false);
   const [showProviderEarningsDetails, setShowProviderEarningsDetails] = useState(false);
-  const [showLogout, setShowLogout] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [staffRank, setStaffRank] = useState<string | null>(null);
   const [referralSummary, setReferralSummary] = useState<{referral_code:string;successful_signups:number}|null>(null);
@@ -338,12 +338,7 @@ export default function ProfileScreen() {
     <View style={styles.screen}>
     <ScrollView
       style={styles.container}
-      contentContainerStyle={{ paddingBottom: 170 }}
-      scrollEventThrottle={100}
-      onScroll={(event) => {
-        const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
-        setShowLogout(contentOffset.y + layoutMeasurement.height >= contentSize.height - 32);
-      }}
+      contentContainerStyle={{ paddingBottom: 230 }}
     >
       <View style={styles.header}>
         <View style={styles.avatar}>
@@ -542,7 +537,7 @@ export default function ProfileScreen() {
         </View>
       </View>
     </Modal>
-    {showLogout ? <View pointerEvents="box-none" style={styles.logoutFooter}>
+    <View pointerEvents="box-none" style={[styles.logoutFooter, { bottom: Math.max(insets.bottom, 8) + 96 }]}>
       <TouchableOpacity
         accessibilityRole="button"
         accessibilityLabel="تسجيل الخروج"
@@ -554,7 +549,7 @@ export default function ProfileScreen() {
         <Text style={styles.logoutButtonText}>{signingOut ? (language === "en" ? "Signing out..." : language === "ku" ? "چوونەدەرەوە..." : "جارٍ تسجيل الخروج...") : ui.logout}</Text>
         <Text style={styles.logoutButtonIcon}>{signingOut ? "…" : "↪"}</Text>
       </TouchableOpacity>
-    </View> : null}
+    </View>
     </View>
   );
 }
@@ -562,7 +557,7 @@ export default function ProfileScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: palette.pageCanvas },
   container: { flex: 1, backgroundColor: palette.pageCanvas, paddingHorizontal: space.xl, paddingTop: 54 },
-  logoutFooter: { position: "absolute", left: 20, right: 20, bottom: 102, zIndex: 40, elevation: 8 },
+  logoutFooter: { position: "absolute", left: 20, right: 20, bottom: 0, zIndex: 60, elevation: 60 },
   logoutButton: { minHeight: 54, borderRadius: radius.xl, borderWidth: 1, borderColor: "#dc262655", backgroundColor: palette.surface, paddingHorizontal: 18, flexDirection: "row", alignItems: "center", justifyContent: "space-between", shadowColor: "#000", shadowOpacity: 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 3 } },
   logoutButtonText: { color: "#dc2626", fontSize: 14, fontWeight: "900" },
   logoutButtonIcon: { color: "#dc2626", fontSize: 22, fontWeight: "900" },
