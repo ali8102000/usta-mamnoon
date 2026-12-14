@@ -8,6 +8,8 @@ import { useAuth } from "@/lib/auth-context";
 import { MyPartnerOrders } from "@/components/my-partner-orders";
 import { palette, radius, space } from "@/styles/theme";
 import { useLanguage } from "@/lib/language-preference";
+import { optimizeImageForUpload } from "@/lib/optimize-image";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 type AccountWallet = { balance_iqd: number; currency?: string };
 type DriverWallet = { balance: number; total_earned: number; total_commission: number };
@@ -48,6 +50,7 @@ function summarizeProviderEarnings(rows: WalletTransaction[]): EarningsSummary {
 }
 
 export default function ProfileScreen() {
+  const insets = useSafeAreaInsets();
   const { language } = useLanguage();
   const ui = language === "en" ? { user: "User", myWallet: "My wallet", topup: "Top up with ZainCash", topupWallet: "Top up wallet with ZainCash", history: "Transaction history", hideHistory: "Hide transactions", noTransactions: "No financial transactions yet", myEarnings: "My earnings · last 24 hours", earningsDetails: "Earnings details", hide: "Hide", thisWeek: "This week", thisMonth: "This month", thisYear: "This year", coupons: "My coupons and offers", support: "Technical support and tickets", privacy: "Privacy policy", terms: "Terms and conditions", settings: "Settings and registration", admin: "Mamnoon administration center", complaints: "Track complaints and messages", topupTitle: "Mamnoon wallet top-up", topupHint: "Choose an amount or enter your own", amountIQD: "Amount in Iraqi dinars", anyAmount: "Enter any amount", minimum: "Minimum 5,000 IQD · Maximum 5,000,000 IQD", continuePayment: "Continue to payment", cancel: "Cancel", logout: "Sign out", changePhoto: "Change profile photo", messages: "Contact Mamnoon support", referral: "Invite link" } : language === "ku" ? { user: "بەکارهێنەر", myWallet: "جزدانەکەم", topup: "زیادکردن بە زەین کاش", topupWallet: "زیادکردنی جزدان بە زەین کاش", history: "مێژووی مامەڵەکان", hideHistory: "شاردنەوەی مامەڵەکان", noTransactions: "هیچ مامەڵەیەکی دارایی نییە", myEarnings: "داهاتەکانم · ٢٤ کاتژمێری ڕابردوو", earningsDetails: "وردەکاری داهات", hide: "شاردنەوە", thisWeek: "ئەم هەفتەیە", thisMonth: "ئەم مانگە", thisYear: "ئەم ساڵە", coupons: "کۆپۆن و ئۆفەرەکانم", support: "پشتگیری تەکنیکی و تیکەتەکان", privacy: "سیاسەتی تایبەتمەندی", terms: "مەرج و ڕێساکان", settings: "ڕێکخستنەکان و تۆمارکردن", admin: "ناوەندی بەڕێوەبردنی ممنون", complaints: "شوێنکەوتنی سکاڵا و پەیامەکان", topupTitle: "زیادکردنی باڵانسی جزدان", topupHint: "بڕێک هەڵبژێرە یان خۆت بنووسە", amountIQD: "بڕ بە دیناری عێراقی", anyAmount: "هەر بڕێک بنووسە", minimum: "کەمترین ٥,٠٠٠ دینار · زۆرترین ٥,٠٠٠,٠٠٠ دینار", continuePayment: "بەردەوامبوونی پارەدان", cancel: "هەڵوەشاندنەوە", logout: "چوونەدەرەوە", changePhoto: "گۆڕینی وێنەی پرۆفایل", messages: "پەیوەندی بە پشتگیری ممنون", referral: "بەستەری بانگهێشت" } : { user: "مستخدم", myWallet: "محفظتي", topup: "شحن عبر زين كاش", topupWallet: "شحن المحفظة عبر زين كاش", history: "سجل الحركات", hideHistory: "إخفاء الحركات", noTransactions: "لا توجد حركات مالية حالياً", myEarnings: "أرباحي · آخر ٢٤ ساعة", earningsDetails: "تفاصيل الأرباح", hide: "إخفاء", thisWeek: "هذا الأسبوع", thisMonth: "هذا الشهر", thisYear: "هذه السنة", coupons: "كوبوناتي والعروض", support: "الدعم الفني والتذاكر", privacy: "سياسة الخصوصية", terms: "الشروط والأحكام", settings: "الإعدادات وسجّل معنا", admin: "مركز إدارة ممنون", complaints: "متابعة الشكاوى ومراسلات ممنون", topupTitle: "شحن محفظة ممنون", topupHint: "اختار مبلغاً أو اكتب المبلغ اللي تريده", amountIQD: "المبلغ بالدينار العراقي", anyAmount: "اكتب أي مبلغ", minimum: "الحد الأدنى ٥٬٠٠٠ د.ع والحد الأعلى ٥٬٠٠٠٬٠٠٠ د.ع", continuePayment: "متابعة الدفع", cancel: "إلغاء", logout: "تسجيل الخروج", changePhoto: "تغيير الصورة الشخصية", messages: "مراسلة دعم ممنون", referral: "رابط الدعوة" };
   const { user, profile, roles, activeRole, setActiveRole, signOut, refresh } = useAuth();
@@ -294,11 +297,11 @@ export default function ProfileScreen() {
       if (result.canceled || !result.assets?.[0]) return;
       setUploadingAvatar(true);
       const asset = result.assets[0];
-      const response = await fetch(asset.uri);
+      const optimized = await optimizeImageForUpload(asset.uri, { maxDimension: 1024, compression: 0.8 });
+      const response = await fetch(optimized.uri);
       const body = await response.arrayBuffer();
-      const mime = asset.mimeType || "image/jpeg";
-      const extension = mime === "image/png" ? "png" : mime === "image/webp" ? "webp" : "jpg";
-      const path = `${user.id}/avatar-${Date.now()}.${extension}`;
+      const path = `${user.id}/avatar-${Date.now()}.${optimized.extension}`;
+      const mime = optimized.mimeType;
       const { error: uploadError } = await supabase.storage
         .from("avatars")
         .upload(path, body, { contentType: mime, cacheControl: "3600", upsert: false });

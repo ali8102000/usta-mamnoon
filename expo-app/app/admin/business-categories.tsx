@@ -5,6 +5,7 @@ import * as ImagePicker from "expo-image-picker";
 import {supabase} from "@/lib/supabase";
 import {useAuth} from "@/lib/auth-context";
 import {palette,radius,space} from "@/styles/theme";
+import {optimizeImageForUpload} from "@/lib/optimize-image";
 type Category={category_key:string;vertical:"store"|"restaurant"|"grocery"|"hotel";title:string;image_url:string;is_active:boolean;sort_order:number;tile_width_px:number;tile_height_px:number;auto_scroll_seconds:number};
 const verticalLabel=(v:string)=>v==="restaurant"?"المطاعم":v==="grocery"?"البقالة المستقلة":v==="hotel"?"الفنادق":"المحلات والمتاجر";
 export default function AdminBusinessCategoriesScreen(){
@@ -14,7 +15,7 @@ export default function AdminBusinessCategoriesScreen(){
   const {data:allowed,error:permissionError}=await supabase.rpc("is_super_admin",{p_user_id:user.id});
   if(permissionError||allowed!==true){setAuthorized(false);setRows([]);setLoading(false);setRefreshing(false);return;}
   setAuthorized(true);
-  const {data,error}=await (supabase as any).from("partner_catalog_categories").select("*").order("sort_order");
+  const {data,error}=await (supabase as any).from("partner_catalog_categories").select("category_key,vertical,title,image_url,is_active,sort_order,tile_width_px,tile_height_px,auto_scroll_seconds").order("sort_order");
   if(error)Alert.alert("تعذر تحميل الفئات",error.message);else setRows((data??[]) as Category[]);
   setLoading(false);setRefreshing(false);
  },[user?.id]);
