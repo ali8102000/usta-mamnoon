@@ -10,7 +10,6 @@ import { palette, radius, space } from "@/styles/theme";
 import { useLanguage } from "@/lib/language-preference";
 import { optimizeImageForUpload } from "@/lib/optimize-image";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 type AccountWallet = { balance_iqd: number; currency?: string };
 type DriverWallet = { balance: number; total_earned: number; total_commission: number };
