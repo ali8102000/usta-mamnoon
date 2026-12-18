@@ -8,7 +8,7 @@ permissions:
 
 jobs:
   generate-upload-key:
-    name: Generate usta upload JKS and certificate
+    name: Generate usta upload JKS, Base64 and certificate
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -26,41 +26,76 @@ jobs:
             exit 1
           fi
 
-      - name: Generate usta upload keystore and public certificate
+      - name: Generate keystore, public certificate, Base64 and audit report
         env:
           KEY_PASSWORD: ${{ secrets.USTA_NEW_UPLOAD_KEY_PASSWORD }}
         run: |
           set -euo pipefail
+          JKS="mamnoon-usta-new-upload.jks"
+          PEM="mamnoon-usta-new-upload.pem"
+          DETAILS="usta-upload-key-details.txt"
+          B64="mamnoon-usta-new-upload.base64.txt"
+          ALIAS="mamnoon-usta-upload"
+
           keytool -genkeypair -v \
-            -keystore mamnoon-usta-new-upload.jks \
+            -keystore "$JKS" \
             -storetype JKS \
             -storepass "$KEY_PASSWORD" \
             -keypass "$KEY_PASSWORD" \
-            -alias mamnoon-usta-upload \
+            -alias "$ALIAS" \
             -keyalg RSA -keysize 2048 -validity 10000 \
             -dname "CN=Mamnoon Usta, OU=Release, O=Mamnoon, L=Diwaniyah, ST=Iraq, C=IQ"
-          keytool -exportcert -rfc \
-            -keystore mamnoon-usta-new-upload.jks \
-            -storetype JKS \
-            -storepass "$KEY_PASSWORD" \
-            -alias mamnoon-usta-upload \
-            -file mamnoon-usta-new-upload.pem
-          keytool -list -v \
-            -keystore mamnoon-usta-new-upload.jks \
-            -storetype JKS \
-            -storepass "$KEY_PASSWORD" \
-            -alias mamnoon-usta-upload > usta-upload-key-details.txt
-          keytool -printcert -file mamnoon-usta-new-upload.pem >> usta-upload-key-details.txt
-          echo "Generated JKS and matching public PEM certificate."
-          grep -A1 "SHA256:" usta-upload-key-details.txt || true
 
-      - name: Upload key files
+          keytool -exportcert -rfc \
+            -keystore "$JKS" \
+            -storetype JKS \
+            -storepass "$KEY_PASSWORD" \
+            -alias "$ALIAS" \
+            -file "$PEM"
+
+          keytool -list -v \
+            -keystore "$JKS" \
+            -storetype JKS \
+            -storepass "$KEY_PASSWORD" \
+            -alias "$ALIAS" > "$DETAILS"
+          keytool -printcert -file "$PEM" >> "$DETAILS"
+
+          base64 -w 0 "$JKS" > "$B64"
+
+          {
+            echo "Mamnoon Usta Upload Key Audit"
+            echo "Package: com.mamnoon.usta"
+            echo "Keystore: $JKS"
+            echo "Certificate: $PEM"
+            echo "Base64: $B64"
+            echo "Alias: $ALIAS"
+            echo "Password storage: GitHub Actions secret USTA_NEW_UPLOAD_KEY_PASSWORD (password is intentionally not printed or bundled)."
+            echo "Generated UTC: $(date -u +'%Y-%m-%dT%H:%M:%SZ')"
+            echo "Validity: 10000 days from generation"
+            echo
+            echo "SHA-256 / SHA-1 and certificate validity details:"
+            keytool -printcert -file "$PEM"
+            echo
+            echo "Keystore entry verification:"
+            keytool -list -v -keystore "$JKS" -storetype JKS -storepass "$KEY_PASSWORD" -alias "$ALIAS"
+          } > "mamnoon-usta-audit-report.txt"
+
+          # Ensure the exported PEM matches the certificate stored in this JKS.
+          keytool -exportcert -keystore "$JKS" -storetype JKS -storepass "$KEY_PASSWORD" -alias "$ALIAS" -file exported.der
+          openssl x509 -in "$PEM" -outform DER -out exported-pem.der
+          cmp exported.der exported-pem.der
+          rm -f exported.der exported-pem.der
+          echo "JKS/PEM certificate match verified."
+
+      - name: Upload private key package and audit files
         uses: actions/upload-artifact@v4
         with:
           name: mamnoon-usta-new-upload-key
           path: |
             mamnoon-usta-new-upload.jks
             mamnoon-usta-new-upload.pem
+            mamnoon-usta-new-upload.base64.txt
             usta-upload-key-details.txt
+            mamnoon-usta-audit-report.txt
           if-no-files-found: error
-          retention-days: 3
+          retention-days: 90
