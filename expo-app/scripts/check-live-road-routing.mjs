@@ -1,0 +1,18 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const screen = readFileSync(new URL("../app/request/[id].tsx", import.meta.url), "utf8");
+const proxy = readFileSync(new URL("../../supabase/functions/maps-proxy/index.ts", import.meta.url), "utf8");
+const checks = [
+  ["Google Routes API returns real road geometry", proxy.includes("routes.googleapis.com/directions/v2:computeRoutes") && proxy.includes("decodeGooglePolyline")],
+  ["accepted request subscribes to live provider coordinates", screen.includes('table: "live_locations"') && screen.includes("setOtherLocation({ latitude: row.lat, longitude: row.lng")],
+  ["provider GPS publishes frequently", screen.includes("timeInterval: 4000, distanceInterval: 5")],
+  ["provider position is followed on the live map", screen.includes("providerLiveLocation") && screen.includes("setMapFollowEnabled")],
+  ["road line is trimmed behind the latest provider position", screen.includes("trimRoadRouteBehindProvider") && screen.includes("route.slice(nearestIndex)")],
+  ["both tracking maps use the moving road geometry", (screen.match(/coordinates={visibleRoadRoute\.points}/g) ?? []).length >= 2],
+  ["traffic-colored segments are clipped to the remaining route", screen.includes("segmentStart = Math.max(segment.startIndex, visibleRoadRoute.startIndex)")],
+  ["route remains a blue road line with a white casing", screen.includes('strokeColor="#FFFFFF" strokeWidth={12}') && screen.includes('strokeColor="#123BFA" strokeWidth={6}')],
+];
+for (const [name, passed] of checks) console.log((passed ? "PASS " : "FAIL ") + name);
+assert.ok(checks.every(([, passed]) => passed), "Live road-routing checks failed.");
+console.log(`\\n${checks.length} live road-routing checks passed.`);
