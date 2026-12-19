@@ -1848,6 +1848,7 @@ export default function RequestDetail() {
       <View style={[styles.container, acceptedMapMode && styles.containerMap]}>
         {acceptedMapMode && (
           <MapView
+            enableTreasureMagnifier
             ref={acceptedMapRef}
             key={`${request.id}:${request.status}`}
             style={styles.fullScreenTrackingMap}
