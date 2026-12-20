@@ -17,7 +17,7 @@ const checks = [
   ["road line is trimmed behind the latest provider position", screen.includes("trimRoadRouteBehindProvider") && screen.includes("route.slice(nearestIndex)")],
   ["both tracking maps use the moving road geometry", (screen.match(/coordinates={visibleRoadRoute\.points}/g) ?? []).length >= 2],
   ["traffic-colored segments are clipped to the remaining route", screen.includes("segmentStart = Math.max(segment.startIndex, visibleRoadRoute.startIndex)")],
-  ["route remains a blue road line with a white casing", screen.includes('strokeColor="#FFFFFF" strokeWidth={12}') && screen.includes('strokeColor="#123BFA" strokeWidth={6}')],
+  ["route remains a blue road line with a white casing", screen.includes('strokeColor="#FFFFFF" strokeWidth={18}') && screen.includes('strokeColor="#123BFA" strokeWidth={12}')],
 ];
 for (const [name, passed] of checks) console.log((passed ? "PASS " : "FAIL ") + name);
 assert.ok(checks.every(([, passed]) => passed), "Live road-routing checks failed.");
