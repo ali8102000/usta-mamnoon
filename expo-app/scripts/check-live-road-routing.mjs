@@ -3,7 +3,13 @@ import { readFileSync } from "node:fs";
 
 const screen = readFileSync(new URL("../app/request/[id].tsx", import.meta.url), "utf8");
 const proxy = readFileSync(new URL("../../supabase/functions/maps-proxy/index.ts", import.meta.url), "utf8");
+const proxyOrMapsProxy = typeof mapsProxy === "string" ? mapsProxy : proxy;
 const checks = [
+  ["provider collapsed tracking sheet shows the customer's real profile photo and name", screen.includes("collapsedCustomerCard") && screen.includes("otherProfile.avatar_url") && screen.includes("otherProfile.full_name")],
+  ["provider collapsed tracking sheet has customer call and message actions", screen.includes("collapsedCustomerCall") && screen.includes("callMamnoonPhone(otherProfile.phone!)") && screen.includes("collapsedCustomerChat") && screen.includes('pathname: "/request/chat/[id]"')],
+  ["provider collapsed tracking sheet shows customer contact details instead of vehicle plate", screen.includes("collapsedCustomerPhone") && screen.includes("الزبون صاحب الطلب") && !screen.includes("collapsedCustomerPlate")],
+  ["live tracking fails closed instead of falling back from Google traffic routing", proxyOrMapsProxy.includes("if(includeGeometry&&!routed)") && proxyOrMapsProxy.includes("if(!includeGeometry&&!routed&&osrmBase)") && proxyOrMapsProxy.indexOf("if(includeGeometry&&!routed)") < proxyOrMapsProxy.indexOf("if(!routed)")],
+  ["Waze remains available as external navigation", screen.includes('openTaxiNavigation("waze")') && screen.includes("https://waze.com/ul?ll=")],
   ["Google Routes API returns real road geometry", proxy.includes("routes.googleapis.com/directions/v2:computeRoutes") && proxy.includes("decodeGooglePolyline")],
   ["accepted request subscribes to live provider coordinates", screen.includes('table: "live_locations"') && screen.includes("setOtherLocation({ latitude: row.lat, longitude: row.lng")],
   ["provider GPS publishes frequently", screen.includes("timeInterval: 4000, distanceInterval: 5")],
@@ -11,7 +17,7 @@ const checks = [
   ["road line is trimmed behind the latest provider position", screen.includes("trimRoadRouteBehindProvider") && screen.includes("route.slice(nearestIndex)")],
   ["both tracking maps use the moving road geometry", (screen.match(/coordinates={visibleRoadRoute\.points}/g) ?? []).length >= 2],
   ["traffic-colored segments are clipped to the remaining route", screen.includes("segmentStart = Math.max(segment.startIndex, visibleRoadRoute.startIndex)")],
-  ["route remains a blue road line with a white casing", screen.includes('strokeColor="#FFFFFF" strokeWidth={12}') && screen.includes('strokeColor="#123BFA" strokeWidth={6}')],
+  ["route remains a blue road line with a white casing", screen.includes('strokeColor="#FFFFFF" strokeWidth={18}') && screen.includes('strokeColor="#123BFA" strokeWidth={12}')],
 ];
 for (const [name, passed] of checks) console.log((passed ? "PASS " : "FAIL ") + name);
 assert.ok(checks.every(([, passed]) => passed), "Live road-routing checks failed.");
