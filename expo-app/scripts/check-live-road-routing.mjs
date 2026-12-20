@@ -3,7 +3,10 @@ import { readFileSync } from "node:fs";
 
 const screen = readFileSync(new URL("../app/request/[id].tsx", import.meta.url), "utf8");
 const proxy = readFileSync(new URL("../../supabase/functions/maps-proxy/index.ts", import.meta.url), "utf8");
+const proxyOrMapsProxy = typeof mapsProxy === "string" ? mapsProxy : proxy;
 const checks = [
+  ["live tracking fails closed instead of falling back from Google traffic routing", proxyOrMapsProxy.includes("if(includeGeometry&&!routed)") && proxyOrMapsProxy.includes("if(!includeGeometry&&!routed&&osrmBase)") && proxyOrMapsProxy.indexOf("if(includeGeometry&&!routed)") < proxyOrMapsProxy.indexOf("if(!routed)")],
+  ["Waze remains available as external navigation", screen.includes('openTaxiNavigation("waze")') && screen.includes("https://waze.com/ul?ll=")],
   ["Google Routes API returns real road geometry", proxy.includes("routes.googleapis.com/directions/v2:computeRoutes") && proxy.includes("decodeGooglePolyline")],
   ["accepted request subscribes to live provider coordinates", screen.includes('table: "live_locations"') && screen.includes("setOtherLocation({ latitude: row.lat, longitude: row.lng")],
   ["provider GPS publishes frequently", screen.includes("timeInterval: 4000, distanceInterval: 5")],
