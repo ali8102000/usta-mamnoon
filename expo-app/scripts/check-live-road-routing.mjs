@@ -22,8 +22,8 @@ const checks = [
 
   ["street basemap uses OpenFreeMap and does not consume Google Maps tile credits", mapComponent.includes("https://tiles.openfreemap.org/styles/liberty")],
   ["collapsed customer tracking map displays ETA and route status", screen.includes("وقت الوصول المتوقع") && screen.includes("driverEtaMinutes") && screen.includes("بانتظار موقع الكابتن")],
-  ["vehicle marker is locally rendered with detailed vector artwork", screen.includes("function TaxiCarMarker") && screen.includes("SvgPath") && !screen.includes("mamnoonChatGPT/main/public/vehicle-icons") && !screen.includes("mamnoonChatGPT/main/src/assets/car-luxury.png")],
-  ["customer and provider markers use dimensional location-pin geometry", screen.includes("function LocationTargetMarker") && screen.includes("viewBox=\"0 0 108 128\"")],
+  ["tracking vehicle marker uses local detailed vector artwork without remote legacy assets", requestScreen.includes("function TaxiCarMarker") && requestScreen.includes("SvgPath") && !requestScreen.includes("mamnoonChatGPT/main/public/vehicle-icons") && !requestScreen.includes("mamnoonChatGPT/main/src/assets/car-luxury.png")],
+  ["customer and provider positions use dimensional map pins", requestScreen.includes("function LocationTargetMarker") && requestScreen.includes("SvgPath") && requestScreen.includes("mamnoonCustomerPin")],
 ];
 for (const [name, passed] of checks) console.log((passed ? "PASS " : "FAIL ") + name);
 assert.ok(checks.every(([, passed]) => passed), "Live road-routing checks failed.");
