@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 
 const screen = readFileSync(new URL("../app/request/[id].tsx", import.meta.url), "utf8");
 const proxy = readFileSync(new URL("../../supabase/functions/maps-proxy/index.ts", import.meta.url), "utf8");
+const mapComponent = readFileSync(new URL("../src/components/mamnoon-map.tsx", import.meta.url), "utf8");
 const proxyOrMapsProxy = typeof mapsProxy === "string" ? mapsProxy : proxy;
 const checks = [
   ["provider collapsed tracking sheet shows the customer's real profile photo and name", screen.includes("collapsedCustomerCard") && screen.includes("otherProfile.avatar_url") && screen.includes("otherProfile.full_name")],
@@ -18,6 +19,11 @@ const checks = [
   ["both tracking maps use the moving road geometry", (screen.match(/coordinates={visibleRoadRoute\.points}/g) ?? []).length >= 2],
   ["traffic-colored segments are clipped to the remaining route", screen.includes("segmentStart = Math.max(segment.startIndex, visibleRoadRoute.startIndex)")],
   ["route remains a blue road line with a white casing", screen.includes('strokeColor="#FFFFFF" strokeWidth={18}') && screen.includes('strokeColor="#123BFA" strokeWidth={12}')],
+
+  ["street basemap uses OpenFreeMap and does not consume Google Maps tile credits", mapComponent.includes("https://tiles.openfreemap.org/styles/liberty")],
+  ["collapsed customer tracking map displays ETA and route status", screen.includes("وقت الوصول المتوقع") && screen.includes("driverEtaMinutes") && screen.includes("بانتظار موقع الكابتن")],
+  ["tracking vehicle marker uses local detailed vector artwork without remote legacy assets", screen.includes("function TaxiCarMarker") && screen.includes("SvgPath") && !screen.includes("mamnoonChatGPT/main/public/vehicle-icons") && !screen.includes("mamnoonChatGPT/main/src/assets/car-luxury.png")],
+  ["customer and provider positions use dimensional map pins", screen.includes("function LocationTargetMarker") && screen.includes("SvgPath") && /viewBox="0 0 108 128"|viewBox="0 0 116 140"/.test(screen)],
 ];
 for (const [name, passed] of checks) console.log((passed ? "PASS " : "FAIL ") + name);
 assert.ok(checks.every(([, passed]) => passed), "Live road-routing checks failed.");
