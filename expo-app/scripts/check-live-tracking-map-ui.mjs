@@ -91,3 +91,13 @@ assert.match(tripChangeClient, /respond_trip_change_proposal/, "counterparty dec
 assert.match(tripChangeClient, /finalizeChange/, "approved changes must be finalized through the trusted pricing Edge Function");
 assert.match(tripChangeClient, /TripChangeFinalizationResult/, "trip change finalization must expose a typed result contract");
 assert.doesNotMatch(tripChangeClient, /Promise<any>/, "trip change helper must not leak untyped results");
+
+assert.match(screen, /transparent=\{false\} animationType="slide"/, "trip options must open as a full-screen reference page");
+assert.match(screen, /رجوع إلى التتبع/, "trip options page must provide a back action");
+assert.match(screen, /selectedTripType/, "round-trip choice must be staged before confirmation");
+assert.match(screen, /selectedStopMinutes/, "stop duration must be staged before confirmation");
+assert.match(screen, /selectedWorkHours/, "Usta work extension must be staged before confirmation");
+assert.match(screen, /مبلغ الرحلة/, "trip options page must keep the fare footer visible");
+assert.match(screen, /void submitTripChange\("trip_options", payload\)/, "trip options must submit only after the confirm action");
+assert.match(screen, /موقع عمل إضافي/, "service requests must offer an additional work-site flow");
+assert.match(screen, /تمديد وقت الصيانة/, "service requests must offer a work-duration extension");
