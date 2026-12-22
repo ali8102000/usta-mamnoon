@@ -176,6 +176,7 @@ type ChatMessage = {
   sender_id: string;
   content: string;
   created_at: string;
+  read_at?: string | null;
 };
 
 
