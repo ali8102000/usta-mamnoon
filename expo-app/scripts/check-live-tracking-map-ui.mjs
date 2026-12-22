@@ -101,3 +101,6 @@ assert.match(screen, /مبلغ الرحلة/, "trip options page must keep the f
 assert.match(screen, /void submitTripChange\("trip_options", payload\)/, "trip options must submit only after the confirm action");
 assert.match(screen, /موقع عمل إضافي/, "service requests must offer an additional work-site flow");
 assert.match(screen, /تمديد وقت الصيانة/, "service requests must offer a work-duration extension");
+
+assert.match(screen, /onPress=\{openTripOptions\}/, "large-vehicle and provider options entry point must be reachable");
+assert.match(screen, /خيارات العمل والمدة/, "Usta service options page must be reachable from the active request");
