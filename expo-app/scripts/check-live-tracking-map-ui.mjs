@@ -5,6 +5,7 @@ const map = readFileSync(new URL("../src/components/mamnoon-map.tsx", import.met
 const screen = readFileSync(new URL("../app/request/[id].tsx", import.meta.url), "utf8");
 const proxy = readFileSync(new URL("../../supabase/functions/maps-proxy/index.ts", import.meta.url), "utf8");
 const tripChangeClient = readFileSync(new URL("../src/lib/trip-change.ts", import.meta.url), "utf8");
+const finalizer = readFileSync(new URL("../../supabase/functions/auto-taxi-pricing/index.ts", import.meta.url), "utf8");
 
 assert.match(map, /tiles\.openfreemap\.org\/styles\/liberty/, "map must use a visible road basemap");
 assert.match(map, /export function Polyline/, "map renderer must expose a real geographic polyline");
@@ -25,6 +26,11 @@ assert.match(map, /onPress\?: \(coordinate: MamnoonCoordinate\) => void/, "map m
 assert.match(screen, /enableTreasureMagnifier=\{false\}/, "provider apps must never overlay treasure artwork on geographic tracking maps");
 assert.match(screen, /submitTripChangeProposal/, "tracking UI must submit trip change proposals through the client helper");
 assert.match(screen, /trip_change_proposals/, "tracking UI must subscribe to trip change proposals");
+assert.match(screen, /requested_by,target_user,change_type,payload,status,response_reason,expires_at/,
+  "tracking UI proposal query must match the canonical shared Supabase schema");
+assert.match(finalizer, /provider_role,type,status/, "trusted finalizer must load the provider role for service requests");
+assert.match(finalizer, /request\.provider_role!==\"worker\"[\s\S]{0,160}TRIP_CHANGE_REQUIRES_USTA/,
+  "only an assigned Usta provider may finalize service work-site or duration changes");
 assert.match(screen, /تغيير الوجهة/, "tracking sheet must expose destination changes");
 assert.match(screen, /إضافة محطة/, "taxi and large transport tracking must expose extra stops");
 assert.match(screen, /تمديد مدة العمل/, "Usta tracking must expose work duration extensions");
