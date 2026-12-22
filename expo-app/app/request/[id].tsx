@@ -403,14 +403,8 @@ export default function RequestDetail() {
   const tripChangeExpired = tripChangeProposal?.status === "expired" ||
     (tripChangeProposal?.status === "pending" && Number.isFinite(tripChangeExpiresAt) && tripChangeExpiresAt <= dispatchClock);
 
-  useEffect(() => {
-    if (!request?.id || !user?.id || !isProvider || !isActive) {
-      setTripChangeProposal(null);
-      return;
-    }
-    let active = true;
-    const loadProposal = async () => {
-      const { data, error } =eep the provider's request details expanded across realtime status refreshes.
+  // Keep the provider's request details expanded across realtime status refreshes.
+
   useEffect(() => {
     setTrackingSheetExpanded(false);
   }, [request?.id]);
