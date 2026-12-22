@@ -66,4 +66,9 @@ assert.match(chatScreen, /update\(\{ read_at: readAt \}\)/, "opening the chat mu
 assert.match(screen, /تكسي اقتصادي/, "provider tracking must distinguish economy taxi");
 assert.match(screen, /تكسي متميز/, "provider tracking must distinguish premium taxi");
 assert.match(screen, /تكسي فاخر/, "provider tracking must distinguish luxury taxi");
+assert.match(screen, /respondToTripChangeProposal/, "provider tracking must use the secure trip-change response RPC");
+assert.match(screen, /finalizeApprovedTripChange/, "approved provider changes must use the trusted finalization Edge Function");
+assert.match(screen, /tripChangePending/, "expired proposals must no longer display active approval controls");
+assert.match(screen, /موافقة واعتماد/, "provider tracking must expose an approval action for customer trip changes");
+assert.match(screen, /trip_change_proposals/, "provider tracking must subscribe to trip-change proposal updates");
 console.log("Live tracking map regression checks passed.");
