@@ -55,7 +55,6 @@ import { palette, radius } from "@/styles/theme";
 import { callMamnoonMapsApi } from "@/lib/maps-api";
 import { callMamnoonPhone } from "@/lib/contact-actions";
 import { submitTripChangeProposal, respondToTripChangeProposal, finalizeApprovedTripChange, type TripChangeKind, type TripChangePayload } from "@/lib/trip-change";
-import { respondToTripChangeProposal, finalizeApprovedTripChange } from "@/lib/trip-change";
 import { snapCoordinateToRoute, updateGpsKalman, type GpsKalmanState } from "@/lib/live-location-filter";
 
 function getCustomerBudget(request: { customer_price?: number | null } | null | undefined) {
@@ -356,8 +355,6 @@ export default function RequestDetail() {
   const [retryingDispatch, setRetryingDispatch] = useState(false);
   const [taxiUrgencyBusy, setTaxiUrgencyBusy] = useState(false);
   const [activeOffer, setActiveOffer] = useState<any>(null);
-  const [tripChangeProposal, setTripChangeProposal] = useState<any>(null);
-  const [tripChangeBusy, setTripChangeBusy] = useState(false);
   const [serviceProviders, setServiceProviders] = useState<any[]>([]);
   const scrollRef = useRef<ScrollView>(null);
   const weeklyRatingNoticeRef = useRef<string | null>(null);
@@ -413,25 +410,7 @@ export default function RequestDetail() {
     }
     let active = true;
     const loadProposal = async () => {
-      const { data, error } = await (supabase as any)
-        .from("trip_change_proposals")
-        .select("id,request_id,requested_by,target_user,change_type,payload,status,response_reason,expires_at")
-        .eq("request_id", request.id)
-        .order("created_at", { ascending: false })
-        .limit(1);
-      if (!active) return;
-      if (error) { setTripChangeProposal(null); return; }
-      setTripChangeProposal(data?.[0] ?? null);
-    };
-    void loadProposal();
-    const channel = supabase.channel(`trip-change-provider-${request.id}-${user.id}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "trip_change_proposals", filter: `request_id=eq.${request.id}` }, () => { void loadProposal(); })
-      .subscribe();
-    return () => { active = false; void supabase.removeChannel(channel); };
-  }, [request?.id, request?.status, user?.id, isProvider, isActive]);
-  const routeMatchedOtherLocation = isCustomer && otherLocation ? snapCoordinateToRoute(otherLocation, roadRoutePoints, 40) : otherLocation;
-  const providerLiveLocation = isCustomer ? routeMatchedOtherLocation : myLocation;
-  // Keep the provider's request details expanded across realtime status refreshes.
+      const { data, error } =eep the provider's request details expanded across realtime status refreshes.
   useEffect(() => {
     setTrackingSheetExpanded(false);
   }, [request?.id]);
@@ -1520,28 +1499,6 @@ export default function RequestDetail() {
     if (tripChangeBusy || tripChangeProposal?.status === "pending") return;
     setTripOptionsVisible(true);
   }
-  async function respondToTripChange(decision: "approved" | "rejected") {
-    if (!tripChangeProposal?.id || tripChangeBusy) return;
-    setTripChangeBusy(true);
-    try {
-      await respondToTripChangeProposal(tripChangeProposal.id, decision, decision === "rejected" ? "لم تتم الموافقة على التعديل" : undefined);
-      Alert.alert(decision === "approved" ? "تمت الموافقة" : "تم رفض التعديل",
-        decision === "approved" ? "تمت إعادة حساب الطريق والسعر واعتماد التعديل." : "بقيت تفاصيل الرحلة كما هي.");
-      await loadRequest();
-    } catch (error: any) { Alert.alert("تعذّر تنفيذ القرار", String(error?.message || "حاول مرة أخرى.")); }
-    finally { setTripChangeBusy(false); }
-  }
-  async function retryFinalizeTripChange() {
-    if (!tripChangeProposal?.id || tripChangeBusy) return;
-    setTripChangeBusy(true);
-    try {
-      await finalizeApprovedTripChange(tripChangeProposal.id);
-      await loadRequest();
-      Alert.alert("تم اعتماد التعديل", "تم تحديث الطريق والسعر المعتمد.");
-    } catch (error: any) { Alert.alert("تعذّر اعتماد التعديل", String(error?.message || "حاول مرة أخرى.")); }
-    finally { setTripChangeBusy(false); }
-  }
-
   async function respondToTripChange(decision: "approved" | "rejected") {
     if (!tripChangeProposal?.id || tripChangeProposal.target_user !== user?.id || tripChangeBusy || !tripChangePending) return;
     setTripChangeBusy(true);
