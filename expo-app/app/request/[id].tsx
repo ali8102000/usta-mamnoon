@@ -55,8 +55,6 @@ import { palette, radius } from "@/styles/theme";
 import { callMamnoonMapsApi } from "@/lib/maps-api";
 import { callMamnoonPhone } from "@/lib/contact-actions";
 import { submitTripChangeProposal, respondToTripChangeProposal, finalizeApprovedTripChange, type TripChangeKind, type TripChangePayload } from "@/lib/trip-change";
-import { submitTripChangeProposal, respondToTripChangeProposal, finalizeApprovedTripChange, type TripChangeKind, type TripChangePayload } from "@/lib/trip-change";
-import { submitTripChangeProposal, respondToTripChangeProposal, finalizeApprovedTripChange, type TripChangeKind, type TripChangePayload } from "@/lib/trip-change";
 import { snapCoordinateToRoute, updateGpsKalman, type GpsKalmanState } from "@/lib/live-location-filter";
 
 function getCustomerBudget(request: { customer_price?: number | null } | null | undefined) {
@@ -388,54 +386,6 @@ export default function RequestDetail() {
   }, [request?.id, request?.status, user?.id]);
   const extraStopsRouteKey = JSON.stringify(request?.extra_stops ?? []);
   useEffect(() => {
-    if (!request?.id || !user?.id || !["accepted", "in_progress"].includes(request.status)) {
-      setTripChangeProposal(null);
-      return;
-    }
-    let active = true;
-    const loadProposal = async () => {
-      const { data, error } = await (supabase as any)
-        .from("trip_change_proposals")
-        .select("id,request_id,requested_by,target_user,change_type,payload,status,response_reason,expires_at")
-        .eq("request_id", request.id)
-        .order("created_at", { ascending: false })
-        .limit(1);
-      if (!active) return;
-      if (error) { setTripChangeProposal(null); return; }
-      setTripChangeProposal(data?.[0] ?? null);
-    };
-    void loadProposal();
-    const channel = supabase.channel(`trip-change-${request.id}-${user.id}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "trip_change_proposals", filter: `request_id=eq.${request.id}` }, () => { void loadProposal(); })
-      .subscribe();
-    return () => { active = false; void supabase.removeChannel(channel); };
-  }, [request?.id, request?.status, user?.id]);
-  const extraStopsRouteKey = JSON.stringify(request?.extra_stops ?? []);
-  useEffect(() => {
-    if (!request?.id || !user?.id || !["accepted", "in_progress"].includes(request.status)) {
-      setTripChangeProposal(null);
-      return;
-    }
-    let active = true;
-    const loadProposal = async () => {
-      const { data, error } = await (supabase as any)
-        .from("trip_change_proposals")
-        .select("id,request_id,requested_by,target_user,change_type,payload,status,response_reason,expires_at")
-        .eq("request_id", request.id)
-        .order("created_at", { ascending: false })
-        .limit(1);
-      if (!active) return;
-      if (error) { setTripChangeProposal(null); return; }
-      setTripChangeProposal(data?.[0] ?? null);
-    };
-    void loadProposal();
-    const channel = supabase.channel(`trip-change-${request.id}-${user.id}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "trip_change_proposals", filter: `request_id=eq.${request.id}` }, () => { void loadProposal(); })
-      .subscribe();
-    return () => { active = false; void supabase.removeChannel(channel); };
-  }, [request?.id, request?.status, user?.id]);
-  const unreadMessageCount = messages.filter((message) => message.sender_id !== user?.id && !message.read_at).length;
-  const canAccept = Boolean(
     request &&
     (request.type === "service" ? Boolean(activeOffer) : !request.provider_id) &&
     request.customer_id !== user?.id &&
@@ -1595,27 +1545,6 @@ export default function RequestDetail() {
       await submitTripChange("destination", { dest_text: label, dest_lat: point.lat, dest_lng: point.lng });
       return;
     }
-    const existingStops = Array.isArray(request?.extra_stops) ? request.extra_stops : [];
-    if (existingStops.length >= 3) { Alert.alert("اكتملت المحطات", "وصلت إلى الحد الأقصى للمحطات الإضافية."); return; }
-    await submitTripChange("second_destination", { extra_stops: [...existingStops, { label, ...point }] });
-  }
-  function openTripOptions() {
-    if (tripChangeBusy || tripChangeProposal?.status === "pending") return;
-    setTripOptionsVisible(true);
-  }
-  async function respondToTripChange(decision: "approved" | "rejected") {
-    if (!tripChangeProposal?.id || tripChangeBusy) return;
-    setTripChangeBusy(true);
-    try {
-      await respondToTripChangeProposal(tripChangeProposal.id, decision, decision === "rejected" ? "لم تتم الموافقة على التعديل" : undefined);
-      Alert.alert(decision === "approved" ? "تمت الموافقة" : "تم رفض التعديل",
-        decision === "approved" ? "تمت إعادة حساب الطريق والسعر واعتماد التعديل." : "بقيت تفاصيل الرحلة كما هي.");
-      await loadRequest();
-    } catch (error: any) { Alert.alert("تعذّر تنفيذ القرار", String(error?.message || "حاول مرة أخرى.")); }
-    finally { setTripChangeBusy(false); }
-  }
-  async function retryFinalizeTripChange() {
-    if (!tripChangeProposal?.id || tripChangeBusy) return;
     setTripChangeBusy(true);
     try {
       await finalizeApprovedTripChange(tripChangeProposal.id);
@@ -1638,63 +1567,6 @@ export default function RequestDetail() {
   }
   function openTripChangePicker(kind: "destination" | "second_destination") {
     if (!request) return;
-    setTripChangePickerKind(kind);
-    setTripChangeLabel(kind === "destination" ? String(request.dest_text || "الوجهة الجديدة") : "محطة إضافية");
-    const lat = Number(request.dest_lat ?? request.pickup_lat);
-    const lng = Number(request.dest_lng ?? request.pickup_lng);
-    setTripChangePickedPoint(Number.isFinite(lat) && Number.isFinite(lng) ? { latitude: lat, longitude: lng } : null);
-    setTripChangePickerVisible(true);
-  }
-  async function confirmTripChangeLocation() {
-    const label = tripChangeLabel.trim();
-    if (!label || !tripChangePickedPoint) { Alert.alert("حدد الموقع", "اضغط على الخريطة لتحديد الموقع واكتب اسمه."); return; }
-    const point = { lat: tripChangePickedPoint.latitude, lng: tripChangePickedPoint.longitude };
-    if (tripChangePickerKind === "destination") {
-      await submitTripChange("destination", { dest_text: label, dest_lat: point.lat, dest_lng: point.lng });
-      return;
-    }
-    const existingStops = Array.isArray(request?.extra_stops) ? request.extra_stops : [];
-    if (existingStops.length >= 3) { Alert.alert("اكتملت المحطات", "وصلت إلى الحد الأقصى للمحطات الإضافية."); return; }
-    await submitTripChange("second_destination", { extra_stops: [...existingStops, { label, ...point }] });
-  }
-  function openTripOptions() {
-    if (tripChangeBusy || tripChangeProposal?.status === "pending") return;
-    setTripOptionsVisible(true);
-  }
-  async function respondToTripChange(decision: "approved" | "rejected") {
-    if (!tripChangeProposal?.id || tripChangeProposal.target_user !== user?.id || tripChangeBusy || !tripChangePending) return;
-    setTripChangeBusy(true);
-    try {
-      await respondToTripChangeProposal(
-        tripChangeProposal.id,
-        decision,
-        decision === "rejected" ? "لم تتم الموافقة على التعديل" : undefined,
-      );
-      await loadRequest();
-      Alert.alert(
-        decision === "approved" ? "تم اعتماد التعديل" : "تم رفض التعديل",
-        decision === "approved" ? "تمت الموافقة وإعادة اعتماد الطريق حسب التعديل." : "بقيت تفاصيل الرحلة كما هي.",
-      );
-    } catch (error: any) {
-      await loadRequest();
-      Alert.alert("تعذّر تنفيذ القرار", String(error?.message || "حاول مرة أخرى."));
-    } finally {
-      setTripChangeBusy(false);
-    }
-  }
-
-  async function retryFinalizeTripChange() {
-    if (!tripChangeProposal?.id || tripChangeProposal.target_user !== user?.id || tripChangeBusy) return;
-    setTripChangeBusy(true);
-    try {
-      await finalizeApprovedTripChange(tripChangeProposal.id);
-      await loadRequest();
-      Alert.alert("تم اعتماد التعديل", "تم تحديث بيانات الطريق المعتمدة.");
-    } catch (error: any) {
-      Alert.alert("تعذّر اعتماد التعديل", String(error?.message || "حاول مرة أخرى."));
-    } finally {
-      setTripChangeBusy(false);
-    }
   }
 
   async function sendMessage(text?: string) {
@@ -1753,42 +1625,6 @@ export default function RequestDetail() {
     await loadRequest();
   }
 
-  async function acceptRequest() {
-    const acceptWithTeam = async (teamSize: number) => {
-      if (request?.type === "service" && user?.id) {
-        const { error: teamError } = await (supabase as any)
-          .from("worker_profiles")
-          .update({ team_size: teamSize })
-          .eq("user_id", user.id);
-        if (teamError) {
-          Alert.alert("تعذر حفظ حجم الفريق", teamError.message);
-          return;
-        }
-      }
-      const { error } = await supabase.rpc("accept_service_request", { _request_id: id });
-      if (error) Alert.alert("تعذر قبول الطلب", error.message);
-      else {
-        await Promise.all([loadRequest(), loadChat()]);
-      }
-    };
-    if (request?.type === "service") {
-      const maxTeamSize = Math.min(5, Math.max(1, remainingPeopleCount || Number(request.workers_count) || 1));
-      const teamChoices = (sizes: number[]) => sizes.filter((size) => size <= maxTeamSize).map((size) => ({
-        text: size === 1 ? "أنا وحدي · 1" : size === 2 ? "أنا + عامل · 2" : `أنا + ${size - 1} عمال · ${size}`,
-        onPress: () => void acceptWithTeam(size),
-      }));
-      const prompt = "اختَر العدد الكلي ويّاك (الخبير محسوب ضمن العدد).";
-      if (maxTeamSize <= 3) {
-        Alert.alert("كم شخص يجي وياك؟", prompt, teamChoices([1, 2, 3]));
-      } else {
-        Alert.alert("كم شخص يجي وياك؟", prompt, [
-          ...teamChoices([1, 2]).slice(0, 2),
-          {
-            text: "خيارات أكثر",
-            onPress: () => Alert.alert("اختَر عدد أفراد الفريق", prompt, teamChoices([3, 4, 5])),
-          },
-        ]);
-      }
       return;
     }
     await acceptWithTeam(1);
