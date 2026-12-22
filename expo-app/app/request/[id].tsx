@@ -2004,6 +2004,12 @@ export default function RequestDetail() {
               </>
             )}
             
+            {(request.extra_stops ?? []).map((stop, index) => {
+              const latitude = Number(stop.lat);
+              const longitude = Number(stop.lng);
+              if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
+              return <Marker key={`extra-stop-${index}`} coordinate={{ latitude, longitude }} title={stop.label || `محطة ${index + 1}`} pinColor="#F59E0B" />;
+            })}
             {request.type === "taxi" ? (
               <>
                 {request.pickup_lat != null && request.pickup_lng != null && (
@@ -2545,6 +2551,12 @@ export default function RequestDetail() {
                   />
                 )}
                 
+                {(request.extra_stops ?? []).map((stop, index) => {
+                  const latitude = Number(stop.lat);
+                  const longitude = Number(stop.lng);
+                  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
+                  return <Marker key={`extra-stop-small-${index}`} coordinate={{ latitude, longitude }} title={stop.label || `محطة ${index + 1}`} pinColor="#F59E0B" />;
+                })}
                 {request.type === "taxi" ? (
                   <>
                     {(isProvider ? myLocation : otherLocation) && <TaxiCarMarker coordinate={(isProvider ? myLocation : otherLocation)!} heading={(isProvider ? myLocation : otherLocation)?.heading} />}
