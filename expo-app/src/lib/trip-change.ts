@@ -42,7 +42,7 @@ export async function finalizeApprovedTripChange(proposalId: string): Promise<Tr
   return data as TripChangeFinalizationResult;
 }
 export async function respondToTripChangeProposal(proposalId: string, decision: TripChangeDecision, reason?: string): Promise<void> {
-  const { error } = await (supabase as any).rpc("respond_trip_change_proposal", {
+  const { data, error } = await (supabase as any).rpc("respond_trip_change_proposal", {
     _proposal_id: proposalId, _decision: decision, _reason: reason ?? null,
   });
   if (error) throw error;
