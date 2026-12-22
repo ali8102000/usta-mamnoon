@@ -54,6 +54,7 @@ import service_security_cameras from "../../assets/services/security_cameras.jpg
 import { palette, radius } from "@/styles/theme";
 import { callMamnoonMapsApi } from "@/lib/maps-api";
 import { callMamnoonPhone } from "@/lib/contact-actions";
+import { respondToTripChangeProposal, finalizeApprovedTripChange } from "@/lib/trip-change";
 import { snapCoordinateToRoute, updateGpsKalman, type GpsKalmanState } from "@/lib/live-location-filter";
 
 function getCustomerBudget(request: { customer_price?: number | null } | null | undefined) {
@@ -344,6 +345,8 @@ export default function RequestDetail() {
   const [retryingDispatch, setRetryingDispatch] = useState(false);
   const [taxiUrgencyBusy, setTaxiUrgencyBusy] = useState(false);
   const [activeOffer, setActiveOffer] = useState<any>(null);
+  const [tripChangeProposal, setTripChangeProposal] = useState<any>(null);
+  const [tripChangeBusy, setTripChangeBusy] = useState(false);
   const [serviceProviders, setServiceProviders] = useState<any[]>([]);
   const scrollRef = useRef<ScrollView>(null);
   const weeklyRatingNoticeRef = useRef<string | null>(null);
@@ -362,6 +365,35 @@ export default function RequestDetail() {
     request && (isProvider || isCustomer) && isActive &&
     (request.type === "taxi" || request.type === "service")
   );
+  const tripChangeExpiresAt = Date.parse(tripChangeProposal?.expires_at ?? "");
+  const tripChangePending = tripChangeProposal?.status === "pending" &&
+    (!Number.isFinite(tripChangeExpiresAt) || tripChangeExpiresAt > dispatchClock);
+  const tripChangeExpired = tripChangeProposal?.status === "expired" ||
+    (tripChangeProposal?.status === "pending" && Number.isFinite(tripChangeExpiresAt) && tripChangeExpiresAt <= dispatchClock);
+
+  useEffect(() => {
+    if (!request?.id || !user?.id || !isProvider || !isActive) {
+      setTripChangeProposal(null);
+      return;
+    }
+    let active = true;
+    const loadProposal = async () => {
+      const { data, error } = await (supabase as any)
+        .from("trip_change_proposals")
+        .select("id,request_id,requested_by,target_user,change_type,payload,status,response_reason,expires_at")
+        .eq("request_id", request.id)
+        .order("created_at", { ascending: false })
+        .limit(1);
+      if (!active) return;
+      if (error) { setTripChangeProposal(null); return; }
+      setTripChangeProposal(data?.[0] ?? null);
+    };
+    void loadProposal();
+    const channel = supabase.channel(`trip-change-provider-${request.id}-${user.id}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "trip_change_proposals", filter: `request_id=eq.${request.id}` }, () => { void loadProposal(); })
+      .subscribe();
+    return () => { active = false; void supabase.removeChannel(channel); };
+  }, [request?.id, request?.status, user?.id, isProvider, isActive]);
   const routeMatchedOtherLocation = isCustomer && otherLocation ? snapCoordinateToRoute(otherLocation, roadRoutePoints, 40) : otherLocation;
   const providerLiveLocation = isCustomer ? routeMatchedOtherLocation : myLocation;
   // Keep the provider's request details expanded across realtime status refreshes.
@@ -1399,6 +1431,42 @@ export default function RequestDetail() {
     } finally { setPaymentBusy(false); }
   }
 
+  async function respondToTripChange(decision: "approved" | "rejected") {
+    if (!tripChangeProposal?.id || tripChangeProposal.target_user !== user?.id || tripChangeBusy || !tripChangePending) return;
+    setTripChangeBusy(true);
+    try {
+      await respondToTripChangeProposal(
+        tripChangeProposal.id,
+        decision,
+        decision === "rejected" ? "لم تتم الموافقة على التعديل" : undefined,
+      );
+      await loadRequest();
+      Alert.alert(
+        decision === "approved" ? "تم اعتماد التعديل" : "تم رفض التعديل",
+        decision === "approved" ? "تمت الموافقة وإعادة اعتماد الطريق حسب التعديل." : "بقيت تفاصيل الرحلة كما هي.",
+      );
+    } catch (error: any) {
+      await loadRequest();
+      Alert.alert("تعذّر تنفيذ القرار", String(error?.message || "حاول مرة أخرى."));
+    } finally {
+      setTripChangeBusy(false);
+    }
+  }
+
+  async function retryFinalizeTripChange() {
+    if (!tripChangeProposal?.id || tripChangeProposal.target_user !== user?.id || tripChangeBusy) return;
+    setTripChangeBusy(true);
+    try {
+      await finalizeApprovedTripChange(tripChangeProposal.id);
+      await loadRequest();
+      Alert.alert("تم اعتماد التعديل", "تم تحديث بيانات الطريق المعتمدة.");
+    } catch (error: any) {
+      Alert.alert("تعذّر اعتماد التعديل", String(error?.message || "حاول مرة أخرى."));
+    } finally {
+      setTripChangeBusy(false);
+    }
+  }
+
   async function sendMessage(text?: string) {
     const msg = (text || newMsg).trim();
     if (!msg) return;
@@ -2127,6 +2195,32 @@ export default function RequestDetail() {
             </Text>
             {nextRouteInstruction && <Text style={styles.mapLiveBadgeText} numberOfLines={1}>التالي: {nextRouteInstruction}</Text>}
             {liveRouteSource === "google_routes_traffic" && <Text style={styles.mapTrafficLabel}>المسار وحركة المرور المباشرة من Google</Text>}
+          </View>
+        )}
+        {isProvider && tripChangeProposal && (
+          <View style={{ marginHorizontal: 16, marginTop: 10, padding: 12, borderRadius: 14, backgroundColor: "#F7F9FC", borderWidth: 1, borderColor: palette.line, gap: 9 }}>
+            <Text style={{ color: palette.ink, fontSize: 12, fontWeight: "900", textAlign: "right" }}>
+              {tripChangePending
+                ? tripChangeProposal.target_user === user?.id ? "طلب تعديل رحلة بانتظار قرارك" : "طلب تعديل مرسل للطرف الآخر"
+                : tripChangeProposal.status === "approved" ? "تمت الموافقة، بانتظار اعتماد الطريق"
+                : tripChangeProposal.status === "applied" ? "تم اعتماد تعديل الرحلة"
+                : tripChangeProposal.status === "rejected" ? "تم رفض تعديل الرحلة" : "انتهت صلاحية طلب التعديل"}
+            </Text>
+            {tripChangePending && tripChangeProposal.target_user === user?.id && (
+              <View style={{ flexDirection: "row", gap: 8 }}>
+                <TouchableOpacity disabled={tripChangeBusy} onPress={() => { void respondToTripChange("rejected"); }} style={{ flex: 1, padding: 10, borderRadius: 11, backgroundColor: "#FDECEC", alignItems: "center" }}>
+                  <Text style={{ color: "#B42332", fontSize: 11, fontWeight: "900" }}>رفض</Text>
+                </TouchableOpacity>
+                <TouchableOpacity disabled={tripChangeBusy} onPress={() => { void respondToTripChange("approved"); }} style={{ flex: 1, padding: 10, borderRadius: 11, backgroundColor: "#087653", alignItems: "center" }}>
+                  <Text style={{ color: "#FFFFFF", fontSize: 11, fontWeight: "900" }}>{tripChangeBusy ? "جارٍ التنفيذ…" : "موافقة واعتماد"}</Text>
+                </TouchableOpacity>
+              </View>
+            )}
+            {tripChangeProposal.status === "approved" && tripChangeProposal.target_user === user?.id && (
+              <TouchableOpacity disabled={tripChangeBusy} onPress={() => { void retryFinalizeTripChange(); }} style={{ padding: 10, borderRadius: 11, backgroundColor: "#087653", alignItems: "center" }}>
+                <Text style={{ color: "#FFFFFF", fontSize: 11, fontWeight: "900" }}>إعادة اعتماد الطريق</Text>
+              </TouchableOpacity>
+            )}
           </View>
         )}
         {otherProfile && !["completed", "cancelled"].includes(request.status) && (
