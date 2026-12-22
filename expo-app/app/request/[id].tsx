@@ -403,6 +403,8 @@ export default function RequestDetail() {
   const tripChangeExpired = tripChangeProposal?.status === "expired" ||
     (tripChangeProposal?.status === "pending" && Number.isFinite(tripChangeExpiresAt) && tripChangeExpiresAt <= dispatchClock);
 
+  const routeMatchedOtherLocation = isCustomer && otherLocation ? snapCoordinateToRoute(otherLocation, roadRoutePoints, 40) : otherLocation;
+  const providerLiveLocation = isCustomer ? routeMatchedOtherLocation : myLocation;
   // Keep the provider's request details expanded across realtime status refreshes.
 
   useEffect(() => {
