@@ -91,3 +91,14 @@ assert.match(tripChangeClient, /respond_trip_change_proposal/, "counterparty dec
 assert.match(tripChangeClient, /finalizeChange/, "approved changes must be finalized through the trusted pricing Edge Function");
 assert.match(tripChangeClient, /TripChangeFinalizationResult/, "trip change finalization must expose a typed result contract");
 assert.doesNotMatch(tripChangeClient, /Promise<any>/, "trip change helper must not leak untyped results");
+
+assert.match(screen, /transparent=\{false\} animationType="slide"/, "trip options must open as a full-screen page like the reference");
+assert.match(screen, /tripOptionsDraftRoundTrip/, "round-trip selection must remain a draft until confirmation");
+assert.match(screen, /tripOptionsDraftStopMinutes/, "stop duration must remain a draft until confirmation");
+assert.match(screen, /setTripOptionsDraftRoundTrip\(\(value\) => !value\)/, "round-trip switch must toggle without submitting immediately");
+assert.match(screen, /setTripOptionsDraftStopMinutes\(\(value\) => value === minutes \? null : minutes\)/, "stop selection must be staged without submitting immediately");
+assert.match(screen, /accessibilityLabel="إنهاء خيارات الرحلة"/, "options screen must provide a close/back action");
+assert.match(screen, /"تأكيد"/, "options screen must provide a separate confirmation action");
+assert.match(screen, /"إنهاء"/, "options screen must provide a discard/finish action");
+assert.match(screen, /extra_minutes: tripOptionsDraftStopMinutes \?\? 0/, "confirmation must submit the selected stop duration");
+assert.match(screen, /request\.vehicle_category === "large" \? "خيارات التحميل والتوقف"/, "large transport providers must have stop options");
