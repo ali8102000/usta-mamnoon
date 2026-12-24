@@ -2,16 +2,11 @@
   "expo": {
     "name": "أسطه ممنون",
     "slug": "usta-mamnoon",
-    "version": "1.0.1",
+    "version": "1.0.2",
     "orientation": "portrait",
     "icon": "./assets/app-icon-original.png",
     "scheme": "usta-mamnoon",
     "userInterfaceStyle": "automatic",
-    "newArchEnabled": true,
-    "splash": {
-      "resizeMode": "cover",
-      "backgroundColor": "#0800ff"
-    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.mamnoon.usta",
@@ -44,7 +39,7 @@
         "android.permission.FOREGROUND_SERVICE_LOCATION",
         "android.permission.VIBRATE"
       ],
-      "versionCode": 2
+      "versionCode": 3
     },
     "web": {
       "bundler": "metro",
@@ -60,6 +55,13 @@
           "isAndroidBackgroundLocationEnabled": true,
           "isAndroidForegroundServiceEnabled": true
         }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#0800ff",
+          "resizeMode": "cover"
+        }
       ]
     ],
     "extra": {
@@ -70,6 +72,9 @@
     },
     "runtimeVersion": {
       "policy": "appVersion"
+    },
+    "experiments": {
+      "autolinkingModuleResolution": true
     }
   }
 }
