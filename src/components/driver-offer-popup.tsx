@@ -17,8 +17,8 @@ type Offer = {
   status: string;
 };
 
-function roundPriceToNearest250(value: number) {
-  return Math.round(value / 250) * 250;
+function roundPriceToNext5000(value: number) {
+  return Math.ceil(value / 5000) * 5000;
 }
 
 export function DriverOfferPopup() {
@@ -314,9 +314,10 @@ export function DriverOfferPopup() {
   async function sendLargeVehicleOffer() {
     if (!offer || !request || !uid) return;
     const enteredPrice = Number(largeOfferPrice.replace(/[^0-9]/g, ""));
-    const price = roundPriceToNearest250(enteredPrice);
-    if (!Number.isSafeInteger(enteredPrice) || enteredPrice <= 0 || price < 250 || price > 50000) {
-      toast.error("اكتب سعراً أكبر من صفر؛ راح يتقرب تلقائياً لأقرب 250 دينار وبحد أعلى 50000");
+    const minimumOffer = Math.max(15000, Math.ceil(Number(request.customer_price ?? request.customer_payable ?? request.price_estimate ?? 0) / 5000) * 5000);
+    const price = Math.max(minimumOffer, roundPriceToNext5000(enteredPrice));
+    if (!Number.isSafeInteger(enteredPrice) || enteredPrice <= 0 || minimumOffer > 500000 || price > 500000) {
+      toast.error("العرض لازم يكون بين 15,000 و500,000 دينار، وبمضاعفات 5,000، ولا يقل عن ميزانية الطلب.");
       return;
     }
     setBusy(true);
@@ -342,6 +343,7 @@ export function DriverOfferPopup() {
   if (!offer || !request) return null;
 
   const isLargeVehicle = request.vehicle_category === "large";
+  const minimumOffer = Math.max(15000, Math.ceil(Number(request.customer_price ?? request.customer_payable ?? request.price_estimate ?? 0) / 5000) * 5000);
   const pct = totalSeconds > 0 ? (secondsLeft / totalSeconds) * 100 : 0;
   const urgent = !isLargeVehicle && secondsLeft <= Math.max(5, Math.round(totalSeconds * 0.2));
 
@@ -474,17 +476,17 @@ export function DriverOfferPopup() {
 
         {isLargeVehicle ? (
           <div className="space-y-3">
-            <div className="text-[11px] text-muted-foreground">السعر يتقرب تلقائياً لأقرب 250 دينار</div>
+            <div className="text-[11px] text-muted-foreground">السعر يتقرب للأعلى لأقرب 5,000 دينار</div>
             <input
               inputMode="numeric"
               value={largeOfferPrice}
               onChange={(event) => setLargeOfferPrice(event.target.value.replace(/[^0-9]/g, ""))}
               onBlur={() => {
                 const entered = Number(largeOfferPrice.replace(/[^0-9]/g, ""));
-                if (Number.isSafeInteger(entered) && entered > 0) setLargeOfferPrice(String(roundPriceToNearest250(entered)));
+                if (Number.isSafeInteger(entered) && entered > 0) setLargeOfferPrice(String(Math.max(minimumOffer, roundPriceToNext5000(entered))));
               }}
-              maxLength={5}
-              placeholder="أدخل أجرتك بالدينار (حتى 50000)"
+              maxLength={6}
+              placeholder={"من " + minimumOffer.toLocaleString("ar-IQ") + " إلى 500,000 د.ع — خطوة 5,000"}
               className="w-full h-12 rounded-xl border border-border bg-background px-4 text-sm font-bold outline-none focus:border-primary"
             />
             <input

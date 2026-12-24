@@ -631,6 +631,8 @@ function ProviderHome({ type, largeDriverMode = false }: { type: "taxi" | "servi
   const [stats, setStats] = useState({ jobs: 0 });
   const [largeOfferPrices, setLargeOfferPrices] = useState<Record<string, string>>({});
   const [largeOfferMessages, setLargeOfferMessages] = useState<Record<string, string>>({});
+  const [workerOfferPrices, setWorkerOfferPrices] = useState<Record<string, string>>({});
+  const [workerOfferMessages, setWorkerOfferMessages] = useState<Record<string, string>>({});
   const [offerBusy, setOfferBusy] = useState<string | null>(null);
   const [teamSize, setTeamSize] = useState("1");
   const [popupRequest, setPopupRequest] = useState<any | null>(null);
@@ -923,17 +925,72 @@ function ProviderHome({ type, largeDriverMode = false }: { type: "taxi" | "servi
     } finally { setAvailabilitySaving(false); }
   }
 
+  function getMinimumOfferPrice(request: any) {
+    const budget = Number(request?.customer_price ?? request?.price_estimate ?? 0);
+    return Math.max(15000, Math.ceil(Math.max(0, budget) / 5000) * 5000);
+  }
+
   async function sendLargeOffer(id: string) {
-    const price = Number((largeOfferPrices[id] ?? "").replace(/[^0-9]/g, ""));
-    if (!Number.isSafeInteger(price) || price < 250 || price % 250 !== 0) { toast.error("اكتب سعراً صحيحاً لا يقل عن 250 ديناراً ومن مضاعفات 250"); return; }
+    const request = requests.find((item) => item.id === id);
+    const priceText = largeOfferPrices[id] ?? String(request?.my_offer?.proposed_price ?? "");
+    const price = Number(priceText.replace(/[^0-9]/g, ""));
+    const minimum = getMinimumOfferPrice(request);
+    if (!Number.isSafeInteger(price) || price < minimum || price > 500000 || price % 5000 !== 0) {
+      toast.error("العرض لازم يكون بين 15,000 و500,000 دينار، بمضاعفات 5,000، ولا يقل عن ميزانية الطلب.");
+      return;
+    }
     setOfferBusy(id);
     try {
-      const { error } = await (supabase as any).rpc("submit_large_vehicle_offer", { _request_id: id, _price: price, _message: largeOfferMessages[id] ?? null });
+      const { error } = await (supabase as any).rpc("submit_large_vehicle_offer", { _request_id: id, _price: price, _message: largeOfferMessages[id] ?? request?.my_offer?.offer_message ?? null });
       if (error) throw error;
       toast.success("تم إرسال عرض السعر للزبون");
       setLargeOfferPrices((current) => ({ ...current, [id]: String(price) }));
     } catch (error: any) { toast.error(error?.message ?? "تعذر إرسال عرض السعر"); }
     finally { setOfferBusy(null); }
+  }
+
+  async function sendWorkerOffer(id: string, requestData?: any) {
+    const request = requestData ?? requests.find((item) => item.id === id);
+    const priceText = workerOfferPrices[id] ?? String(request?.my_offer?.proposed_price ?? "");
+    const price = Number(priceText.replace(/[^0-9]/g, ""));
+    const minimum = getMinimumOfferPrice(request);
+    if (!request || request.type !== "service" || request.pricing_mode !== "negotiable") {
+      toast.error("هذا الطلب لا يقبل عروض أجور.");
+      return;
+    }
+    if (!Number.isSafeInteger(price) || price < minimum || price > 500000 || price % 5000 !== 0) {
+      toast.error("الأجرة لازم تكون بين 15,000 و500,000 دينار، بمضاعفات 5,000، ولا تقل عن ميزانية الزبون.");
+      return;
+    }
+    setOfferBusy(id);
+    try {
+      const message = workerOfferMessages[id] ?? request?.my_offer?.offer_message ?? null;
+      const { error } = await (supabase as any).rpc("submit_worker_service_offer", {
+        _request_id: id,
+        _price: price,
+        _message: message,
+      });
+      if (error) throw error;
+      toast.success("تم إرسال عرض أجرتك للزبون");
+      setWorkerOfferPrices((current) => ({ ...current, [id]: String(price) }));
+      setRequests((current) => current.map((item) => item.id === id
+        ? { ...item, my_offer: { ...(item.my_offer ?? {}), proposed_price: price, offer_message: message, status: "pending" } }
+        : item));
+      setPopupRequest((current: any) => current?.id === id ? null : current);
+    } catch (error: any) {
+      const raw = String(error?.message ?? "");
+      toast.error(raw.includes("provider_has_active_request")
+        ? "عندك طلب نشط بهذا الدور؛ أكمله قبل إرسال عرض جديد."
+        : raw.includes("worker_team_capacity_insufficient")
+          ? "عدد أفراد فريقك المسجل أقل من العدد المطلوب."
+          : raw.includes("worker_no_longer_eligible")
+            ? "اختصاصك أو مستوى اعتمادك لا يطابق هذا الطلب."
+            : raw.includes("invalid_offer_price")
+              ? "الأجرة لازم تكون من 15,000 إلى 500,000 وبمضاعفات 5,000."
+              : raw || "تعذر إرسال عرض الأجرة.");
+    } finally {
+      setOfferBusy(null);
+    }
   }
 
   async function accept(id: string) {
@@ -970,7 +1027,7 @@ function ProviderHome({ type, largeDriverMode = false }: { type: "taxi" | "servi
             {popupRequest.my_offer?.distance_km != null && <div className="mt-2 text-xs font-bold text-muted-foreground">المسافة إليك: {Number(popupRequest.my_offer.distance_km).toFixed(1)} كم</div>}
             {(popupRequest.customer_price ?? popupRequest.customer_payable ?? popupRequest.price_estimate) != null && <div className="mt-2 text-sm font-black text-primary">السعر: {Number(popupRequest.customer_price ?? popupRequest.customer_payable ?? popupRequest.price_estimate).toLocaleString("ar-IQ")} د.ع</div>}
             {popupRequest.work_description && <div className="mt-2 text-xs text-muted-foreground">🛠️ {popupRequest.work_description}</div>}
-            {type === "service" && (
+            {type === "service" && popupRequest.pricing_mode !== "negotiable" && (
               <div className="mt-3 rounded-xl border border-primary/20 bg-primary/5 p-3">
                 <div className="text-xs font-black text-foreground">كم شخص يجي وياك؟</div>
                 <div className="mt-1 text-[11px] text-muted-foreground">العدد يشمل الخبير نفسه، حتى نحسب الفريق بدقة.</div>
@@ -983,6 +1040,23 @@ function ProviderHome({ type, largeDriverMode = false }: { type: "taxi" | "servi
                   ))}
                 </select>
                 <div className="mt-2 text-[11px] font-bold text-primary">المطلوب من الزبون: {popupRequest.workers_count ?? 1} أشخاص</div>
+              </div>
+            )}
+            {type === "service" && popupRequest.pricing_mode === "negotiable" && (
+              <div className="mt-3 rounded-xl border border-primary/20 bg-primary/5 p-3 space-y-2">
+                <div className="text-sm font-black text-foreground">أرسل أجرتك المقترحة للزبون</div>
+                <div className="text-[11px] font-bold text-primary">أقل عرض: {getMinimumOfferPrice(popupRequest).toLocaleString("ar-IQ")} د.ع · الزيادة 5,000 · الحد الأعلى 500,000</div>
+                <input value={workerOfferPrices[popupRequest.id] ?? (popupRequest.my_offer?.proposed_price ? String(popupRequest.my_offer.proposed_price) : "")}
+                  onChange={(event) => setWorkerOfferPrices((current) => ({ ...current, [popupRequest.id]: event.target.value.replace(/[^0-9]/g, "") }))}
+                  onBlur={(event) => { const entered = Number(event.currentTarget.value.replace(/[^0-9]/g, "")); if (Number.isSafeInteger(entered) && entered > 0) setWorkerOfferPrices((current) => ({ ...current, [popupRequest.id]: String(Math.max(getMinimumOfferPrice(popupRequest), Math.ceil(entered / 5000) * 5000)) })); }}
+                  inputMode="numeric" maxLength={6} placeholder="15,000–500,000 د.ع" className="w-full rounded-xl border border-border bg-background px-3 py-3 text-sm font-bold" />
+                <input value={workerOfferMessages[popupRequest.id] ?? popupRequest.my_offer?.offer_message ?? ""}
+                  onChange={(event) => setWorkerOfferMessages((current) => ({ ...current, [popupRequest.id]: event.target.value }))}
+                  placeholder="ملاحظة للزبون (اختياري)" className="w-full rounded-xl border border-border bg-background px-3 py-3 text-sm" />
+                <button type="button" onClick={() => sendWorkerOffer(popupRequest.id, popupRequest)} disabled={offerBusy === popupRequest.id}
+                  className="w-full rounded-xl bg-primary py-3 text-xs font-black text-primary-foreground disabled:opacity-60">
+                  {offerBusy === popupRequest.id ? "جارٍ إرسال العرض..." : "إرسال عرض الأجرة"}
+                </button>
               </div>
             )}
             {popupRequest.attachment_path && (
@@ -1091,9 +1165,11 @@ function ProviderHome({ type, largeDriverMode = false }: { type: "taxi" | "servi
                   )}
                   {largeDriverMode && (
                     <div className="mt-3 space-y-2">
+                      <div className="text-[11px] font-bold text-orange-700">أقل عرض: {getMinimumOfferPrice(r).toLocaleString("ar-IQ")} د.ع · الزيادة 5,000 د.ع · الحد الأعلى 500,000</div>
                       <input value={largeOfferPrices[r.id] ?? (r.my_offer?.proposed_price ? String(r.my_offer.proposed_price) : "")}
                         onChange={(e) => setLargeOfferPrices((current) => ({ ...current, [r.id]: e.target.value.replace(/[^0-9]/g, "") }))}
-                        inputMode="numeric" placeholder="عرض سعرك بالدينار" className="w-full rounded-xl border border-orange-200 bg-white px-3 py-2 text-sm" />
+                        onBlur={(e) => { const entered = Number(e.currentTarget.value.replace(/[^0-9]/g, "")); if (Number.isSafeInteger(entered) && entered > 0) setLargeOfferPrices((current) => ({ ...current, [r.id]: String(Math.max(getMinimumOfferPrice(r), Math.ceil(entered / 5000) * 5000)) })); }}
+                        inputMode="numeric" maxLength={6} placeholder="15,000–500,000 د.ع" className="w-full rounded-xl border border-orange-200 bg-white px-3 py-2 text-sm" />
                       <input value={largeOfferMessages[r.id] ?? r.my_offer?.offer_message ?? ""}
                         onChange={(e) => setLargeOfferMessages((current) => ({ ...current, [r.id]: e.target.value }))}
                         placeholder="ملاحظة للزبون (اختياري)" className="w-full rounded-xl border border-orange-200 bg-white px-3 py-2 text-sm" />
@@ -1103,18 +1179,31 @@ function ProviderHome({ type, largeDriverMode = false }: { type: "taxi" | "servi
                       </button>
                     </div>
                   )}
+                  {type === "service" && r.pricing_mode === "negotiable" && (
+                    <div className="mt-3 space-y-2 rounded-xl border border-primary/20 bg-primary/5 p-3">
+                      <div className="text-[11px] font-bold text-primary">أقل عرض: {getMinimumOfferPrice(r).toLocaleString("ar-IQ")} د.ع · الزيادة 5,000 · الحد الأعلى 500,000</div>
+                      <input value={workerOfferPrices[r.id] ?? (r.my_offer?.proposed_price ? String(r.my_offer.proposed_price) : "")}
+                        onChange={(event) => setWorkerOfferPrices((current) => ({ ...current, [r.id]: event.target.value.replace(/[^0-9]/g, "") }))}
+                        onBlur={(event) => { const entered = Number(event.currentTarget.value.replace(/[^0-9]/g, "")); if (Number.isSafeInteger(entered) && entered > 0) setWorkerOfferPrices((current) => ({ ...current, [r.id]: String(Math.max(getMinimumOfferPrice(r), Math.ceil(entered / 5000) * 5000)) })); }}
+                        inputMode="numeric" maxLength={6} placeholder="15,000–500,000 د.ع" className="w-full rounded-xl border border-primary/20 bg-white px-3 py-2 text-sm" />
+                      <input value={workerOfferMessages[r.id] ?? r.my_offer?.offer_message ?? ""}
+                        onChange={(event) => setWorkerOfferMessages((current) => ({ ...current, [r.id]: event.target.value }))}
+                        placeholder="ملاحظة للزبون (اختياري)" className="w-full rounded-xl border border-primary/20 bg-white px-3 py-2 text-sm" />
+                      <button type="button" onClick={() => sendWorkerOffer(r.id, r)} disabled={offerBusy === r.id}
+                        className="w-full rounded-xl bg-primary text-primary-foreground px-4 py-2.5 text-xs font-black disabled:opacity-60">
+                        {offerBusy === r.id ? "جارٍ إرسال العرض..." : r.my_offer?.proposed_price ? "تحديث عرض الأجرة" : "إرسال عرض الأجرة"}
+                      </button>
+                    </div>
+                  )}
                 </div>
                 {largeDriverMode ? (
                   <span className="shrink-0 rounded-xl bg-orange-100 text-orange-800 px-3 py-2 text-[10px] font-black">
                     {r.vehicle_type === "kia_cargo" ? "كيا حمل" : r.vehicle_type === "kia_passenger" ? "كيا ركاب" : "باص"}
                   </span>
+                ) : type === "service" && r.pricing_mode === "negotiable" ? (
+                  <span className="shrink-0 rounded-xl bg-primary/10 text-primary px-3 py-2 text-[10px] font-black">عرض أجرة</span>
                 ) : (
-                  <button
-                    onClick={() => accept(r.id)}
-                    className="shrink-0 px-4 py-2 rounded-xl bg-gradient-to-br from-primary to-primary-glow text-primary-foreground font-bold text-xs btn-press shadow-md"
-                  >
-                    قبول
-                  </button>
+                  <button onClick={() => accept(r.id)} className="shrink-0 px-4 py-2 rounded-xl bg-gradient-to-br from-primary to-primary-glow text-primary-foreground font-bold text-xs btn-press shadow-md">قبول</button>
                 )}
               </div>
             </div>
