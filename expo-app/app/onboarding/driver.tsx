@@ -26,7 +26,6 @@ const CATEGORIES = [
 ] as const;
 
 export default function DriverOnboarding() {
-  const insets = useSafeAreaInsets();
   // This route belongs only to the taxi and large-vehicle apps.
   // Never allow a deep link in the usta app to create another provider role.
   if (APP_VARIANT !== "driver" && APP_VARIANT !== "large_driver") {
@@ -36,6 +35,7 @@ export default function DriverOnboarding() {
 }
 
 function DriverOnboardingScreen() {
+  const insets = useSafeAreaInsets();
   const { user, profile, refresh, setActiveRole, roles } = useAuth();
   const largeDriverMode = APP_VARIANT === "large_driver";
   const providerRole = largeDriverMode ? "large_driver" : "driver";
