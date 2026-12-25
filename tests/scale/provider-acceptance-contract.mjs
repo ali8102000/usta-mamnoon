@@ -124,3 +124,24 @@ console.log('PASS exact worker specialty and level matching');
 console.log('PASS Naql profile isolation and worker offer acceptance/rejection');
 console.log('PASS role-scoped request locks and parallel dispatch queue claims');
 console.log('PASS four-repository migration parity');
+
+
+// Taxi no-show RPC must be arrival-gated, role-scoped, contact-confirmed and penalty-exempt.
+const taxiNoShowMigrationPath = path.join(root, 'supabase', 'migrations', '20261225090000_taxi_customer_no_show.sql');
+const taxiNoShowMigration = fs.readFileSync(taxiNoShowMigrationPath, 'utf8');
+const taxiNoShowStart = taxiNoShowMigration.indexOf('CREATE OR REPLACE FUNCTION public.report_taxi_customer_no_show');
+const taxiNoShowEnd = taxiNoShowMigration.indexOf('$function$;', taxiNoShowStart);
+assert.ok(taxiNoShowStart >= 0 && taxiNoShowEnd > taxiNoShowStart, 'taxi no-show RPC must be defined');
+const taxiNoShowFunction = taxiNoShowMigration.slice(taxiNoShowStart, taxiNoShowEnd);
+assert.ok(taxiNoShowFunction.includes("public.has_role(auth.uid(), 'driver')"), 'no-show must require taxi-driver role');
+assert.ok(taxiNoShowFunction.includes("r.type::text <> 'taxi'"), 'no-show must only apply to taxi requests');
+assert.ok(taxiNoShowFunction.includes("r.status <> 'accepted'"), 'no-show must require accepted status');
+assert.ok(taxiNoShowFunction.includes('r.provider_arrived_at IS NULL'), 'no-show must require persisted arrival');
+assert.ok(taxiNoShowFunction.includes("interval '5 minutes'"), 'server must enforce the five-minute wait');
+assert.ok(taxiNoShowFunction.includes('COALESCE(_contact_attempted, false)'), 'no-show must require contact-attempt confirmation');
+assert.ok(taxiNoShowMigration.includes("NEW.cancellation_reason IS DISTINCT FROM 'customer_no_show'"), 'no-show must be exempt from provider cancellation penalties');
+assert.ok(taxiNoShowMigration.includes('mamnoon.allow_provider_taxi_no_show'), 'taxi acceptance guard must allow only the validated provider no-show path');
+assert.ok(taxiNoShowMigration.includes("NEW.cancellation_reason = 'customer_no_show'"), 'cancellation guard must bind the bypass to the no-show reason');
+assert.ok(taxiNoShowFunction.includes('public.payment_transactions'), 'no-show must serialize against ZainCash settlement');
+assert.ok(taxiNoShowFunction.includes('ORDER BY id') && taxiNoShowFunction.includes('FOR UPDATE'), 'no-show must lock pending/paid payment rows before locking the request');
+console.log('PASS shared taxi customer no-show security contract');
