@@ -140,6 +140,8 @@ assert.ok(taxiNoShowFunction.includes('r.provider_arrived_at IS NULL'), 'no-show
 assert.ok(taxiNoShowFunction.includes("interval '5 minutes'"), 'server must enforce the five-minute wait');
 assert.ok(taxiNoShowFunction.includes('COALESCE(_contact_attempted, false)'), 'no-show must require contact-attempt confirmation');
 assert.ok(taxiNoShowMigration.includes("NEW.cancellation_reason IS DISTINCT FROM 'customer_no_show'"), 'no-show must be exempt from provider cancellation penalties');
+assert.ok(taxiNoShowMigration.includes('mamnoon.allow_provider_taxi_no_show'), 'taxi acceptance guard must allow only the validated provider no-show path');
+assert.ok(taxiNoShowMigration.includes("NEW.cancellation_reason = 'customer_no_show'"), 'cancellation guard must bind the bypass to the no-show reason');
 assert.ok(taxiNoShowFunction.includes('public.payment_transactions'), 'no-show must serialize against ZainCash settlement');
 assert.ok(taxiNoShowFunction.includes('ORDER BY id') && taxiNoShowFunction.includes('FOR UPDATE'), 'no-show must lock pending/paid payment rows before locking the request');
 console.log('PASS shared taxi customer no-show security contract');
