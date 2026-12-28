@@ -6,7 +6,7 @@ import kiaPassenger3d from "../../assets/markers/kia-passenger-iraqi-3d.png";
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import { router, useLocalSearchParams } from "expo-router";
-import { runRequestLoader } from "@/lib/request-loader-safety";
+import { mergeRequestSnapshot, runRequestLoader } from "@/lib/request-loader-safety";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Linking } from "react-native";
 import {
@@ -607,7 +607,8 @@ export default function RequestDetail() {
       : null;
     // Keep customer_price untouched: it is the customer's actual offer budget.
     // providerDisplayPrice is presentation-only and must never overwrite that budget.
-    setRequest(data ? ({ ...data, ...(providerDisplayPrice === null ? {} : { customer_payable: providerDisplayPrice }), request_code: requestCode } as unknown as RequestRecord) : null);
+    const incomingRequest = data ? ({ ...data, ...(providerDisplayPrice === null ? {} : { customer_payable: providerDisplayPrice }), request_code: requestCode } as unknown as RequestRecord) : null;
+    setRequest((current) => mergeRequestSnapshot(current, incomingRequest));
     // Render the core request before optional offers, attachments and payment status finish loading.
     setLoading(false);
     if (data?.type === "service") {
