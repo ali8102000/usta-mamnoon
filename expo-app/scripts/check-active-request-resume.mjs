@@ -9,5 +9,5 @@ assert.ok(component.includes('["accepted", "in_progress"]'));
 assert.ok(component.includes("setInterval(() => void refresh(), 10000)"));
 assert.ok(component.includes('pathname: "/request/[id]"'));
 assert.ok(home.includes('import { ActiveProviderRequestBanner } from "@/components/active-provider-request-banner"'));
-assert.ok(home.includes("<ActiveProviderRequestBanner role={selectedRole} />"));
+assert.ok(home.includes("<ActiveProviderRequestBanner role={role} />"));
 console.log("Provider active-request recovery checks passed.");
