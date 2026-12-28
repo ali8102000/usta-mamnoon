@@ -1,0 +1,13 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+const component = readFileSync("src/components/active-provider-request-banner.tsx", "utf8");
+const home = readFileSync("app/home.tsx", "utf8");
+assert.ok(component.includes('from("service_request_providers")'));
+assert.ok(component.includes('eq("provider_id", userId)'));
+assert.ok(component.includes('["searching", "accepted", "in_progress"]'));
+assert.ok(component.includes('["accepted", "in_progress"]'));
+assert.ok(component.includes("setInterval(() => void refresh(), 10000)"));
+assert.ok(component.includes('pathname: "/request/[id]"'));
+assert.ok(home.includes('import { ActiveProviderRequestBanner } from "@/components/active-provider-request-banner"'));
+assert.ok(home.includes("<ActiveProviderRequestBanner role={selectedRole} />"));
+console.log("Provider active-request recovery checks passed.");
