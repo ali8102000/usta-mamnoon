@@ -10,6 +10,13 @@ const tripChangeClient = readFileSync(new URL("../src/lib/trip-change.ts", impor
 const finalizer = readFileSync(new URL("../../supabase/functions/auto-taxi-pricing/index.ts", import.meta.url), "utf8");
 
 assert.match(map, /tiles\.openfreemap\.org\/styles\/liberty/, "map must use a visible road basemap");
+assert.match(map, /useColorScheme\(\)/, "map must react to the device color scheme");
+assert.match(map, /styles\\/dark/, "map must switch to a dark basemap in dark mode");
+assert.match(screen, /useColorScheme\(\)/, "tracking screen must subscribe to system theme changes");
+assert.match(screen, /colorScheme === "dark"/, "tracking sheet surfaces must use theme-aware colors");
+assert.match(screen, /trackingSheetCompact \? 0\.12 : trackingSheetExpanded \? 0\.72 : 0\.3/, "tracking sheet must expose compact, default and expanded snap points");
+assert.match(screen, /trackingSheetHidden/, "tracking sheet must support map-only hidden mode");
+assert.match(screen, /إظهار التفاصيل/, "tracking screen must restore the sheet after map-only mode");
 assert.match(map, /export function Polyline/, "map renderer must expose a real geographic polyline");
 assert.match(map, /LineString/, "route line must be rendered from geographic coordinates");
 assert.match(screen, /function TaxiCarMarker/, "tracking screen must render a custom vehicle marker");
